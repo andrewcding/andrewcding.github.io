@@ -6405,7 +6405,7 @@
       },
       "properties": {
         "OBJECTID": 380,
-        "PlaceName": "Berlin, NH",
+        "PlaceName": "Berlin",
         "Country": "United States",
         "Lived": 0
       }
@@ -6456,7 +6456,75 @@
       },
       "properties": {
         "OBJECTID": 383,
-        "PlaceName": "Newport, RI",
+        "PlaceName": "Newport",
+        "Country": "United States",
+        "Lived": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 384,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -122.0832101,
+          37.3893889
+        ]
+      },
+      "properties": {
+        "OBJECTID": 384,
+        "PlaceName": "Mountain View",
+        "Country": "United States",
+        "Lived": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 385,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -122.1598465,
+          37.4443293
+        ]
+      },
+      "properties": {
+        "OBJECTID": 385,
+        "PlaceName": "Palo Alto",
+        "Country": "United States",
+        "Lived": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 386,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -122.0322895,
+          37.3228934
+        ]
+      },
+      "properties": {
+        "OBJECTID": 386,
+        "PlaceName": "Cupertino",
+        "Country": "United States",
+        "Lived": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "id": 387,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -121.1711408,
+          36.4862515
+        ]
+      },
+      "properties": {
+        "OBJECTID": 387,
+        "PlaceName": "Pinnacles National Park",
         "Country": "United States",
         "Lived": 0
       }
