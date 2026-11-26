@@ -27,13 +27,28 @@
             </div>
         </div>
         
-        <!-- Duration Legend -->
-        <div id="route-legend" class="map-legend" v-if="showRouteLegend">
+        <!-- Legend for the direction comparison, the route symbology and the wind -->
+        <div id="route-legend" class="map-legend" v-if="compareDirections || showRouteLegend || showWind">
             <h3>Legend</h3>
             <hr style="margin-top: 0px; margin-bottom: 10px;">
+
+            <!-- Outbound / Inbound Legend -->
+            <div class="legend-section" v-if="compareDirections">
+            <h4 style='padding-bottom: 5px;'>Isochrones</h4>
+            <div class="legend-item">
+                <div class="legend-line" style="width: 50px; height: 2px; background-color: #ffffff;"></div>
+                <span class="legend-label-route">Outbound</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-line-dashed"></div>
+                <span class="legend-label-route">Inbound</span>
+            </div>
+            </div>
+
+            <div class="legend-section" v-if="showRouteLegend">
             <!-- Time Difference Legend -->
             <h4>Travel Time Difference</h4>
-            <h5 style='padding-bottom: 5px;'>(vs reverse direction)</h5>
+            <h5 style='padding-bottom: 5px;'>(flying along the arrows,<br>vs reverse direction)</h5>
             <div class="legend-item">
                 <div class="legend-color" style="background-color: #1a9641; width: 20px; height: 20px;"></div>
                 <span class="legend-label-route">20% faster</span>
@@ -69,6 +84,22 @@
                 <div class="legend-line" style="width: 50px; height: 10px; background-color: #ffffff;"></div>
                 <span class="legend-label-route">15 daily flights</span>
             </div>
+            </div>
+
+            <!-- Wind Legend -->
+            <div class="legend-section" v-if="showWind">
+            <h4>Jet Stream Winds</h4>
+            <h5>(yearly average in km/h at<br>cruising altitude, ~10 km)</h5>
+            <div class="wind-ramp">
+                <div class="wind-ramp-colours" :style="{ background: windLegendGradient }"></div>
+            </div>
+            <div class="wind-ramp-labels">
+                <span>0</span>
+                <span>50</span>
+                <span>100</span>
+                <span>150</span>
+            </div>
+            </div>
         </div>
     </div>
 </template>
@@ -78,6 +109,27 @@
 import mapboxgl from 'mapbox-gl';
 import * as turf from '@turf/turf';
 mapboxgl.accessToken = "pk.eyJ1IjoiYW5kd29vIiwiYSI6ImNrMjlnYnNkdTEwMHozaG5wamJvZHJyangifQ.6M4eeri_Ubmo7NedQT7NuQ";
+
+// Wind speed classes for the wind lines and the wind legend: slowest speed in km/h, colour (red, green, blue)
+// and opacity. Slow winds are kept faint so that the jet streams stand out.
+const windClasses = [
+    { from: 0, colour: [80, 112, 160], opacity: 0.4 },
+    { from: 25, colour: [66, 120, 185], opacity: 0.6 },
+    { from: 50, colour: [52, 140, 220], opacity: 0.85 },
+    { from: 75, colour: [60, 190, 250], opacity: 1 },
+    { from: 100, colour: [160, 235, 255], opacity: 1 },
+    { from: 125, colour: [255, 255, 255], opacity: 1 }
+];
+const windLegendMax = 150; // km/h, right end of the wind legend
+
+// The streaks that flow along the wind lines are small images that repeat along each line (a line pattern).
+// Redrawing the images a little further along on every frame makes the streaks move.
+const windStreak = {
+    width: 128, // Image size in pixels. It is stretched to the line width, so one repeat is 32x longer than the line is wide
+    height: 4,
+    tail: 0.65, // Share of the image taken up by the streak, the rest is the gap to the next streak
+    track: 0.16 // How visible the line stays between two streaks (0 to 1), which keeps the flow lines readable
+};
 
 export default {
     props: {
@@ -96,6 +148,37 @@ export default {
         showRouteLegend: {
             type: Boolean,
             default: false
+        },
+        showWind: {
+            type: Boolean,
+            default: false
+        },
+        compareDirections: {
+            type: Boolean,
+            default: false
+        }
+    },
+
+    computed: {
+        // CSS gradient for the wind legend, one block per wind speed class in the same colours as the wind lines
+        windLegendGradient() {
+            const stops = windClasses.map((windClass, i) => {
+                const to = i + 1 < windClasses.length ? windClasses[i + 1].from : windLegendMax;
+                const colour = `rgba(${windClass.colour.join(', ')}, ${windClass.opacity})`;
+                return `${colour} ${windClass.from / windLegendMax * 100}% ${to / windLegendMax * 100}%`;
+            });
+            return `linear-gradient(to right, ${stops.join(', ')})`;
+        }
+    },
+
+    watch: {
+        // The wind streaks are only animated while the wind layer is turned on
+        showWind(visible) {
+            if (visible) {
+                this.startWindAnimation();
+            } else {
+                this.stopWindAnimation();
+            }
         }
     },
     
@@ -135,63 +218,69 @@ export default {
         
         map.on('load', () => {
             
-            // Wind layer
-            map.addSource('raster-array-source', {
-                'type': 'raster-array',
-                'url': 'mapbox://rasterarrayexamples.gfs-winds',
-                'tileSize': 512
+            // Arrow image for the flight direction along the routes: a white arrowhead with a dark outline
+            // that points along the line
+            const arrowCanvas = document.createElement('canvas');
+            arrowCanvas.width = 32;
+            arrowCanvas.height = 32;
+            const arrow = arrowCanvas.getContext('2d');
+            arrow.beginPath();
+            arrow.moveTo(8, 6);
+            arrow.lineTo(27, 16);
+            arrow.lineTo(8, 26);
+            arrow.lineTo(13, 16);
+            arrow.closePath();
+            arrow.lineJoin = 'round';
+            arrow.lineWidth = 3;
+            arrow.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+            arrow.stroke();
+            arrow.fillStyle = '#ffffff';
+            arrow.fill();
+            map.addImage('route-arrow', arrow.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
+
+            // Wind layer: average wind at cruising altitude (250 hPa, ~10 km), where the jet streams are.
+            // Each line is the path that the 1991-2020 average wind (NCEP/NCAR Reanalysis) carries air along
+            // in one day. The lines are made by scripts/make_wind_lines.py and live in the wind/ folder
+            // next to index.html.
+            map.addSource('wind-source', {
+                type: 'geojson',
+                data: new URL(`${import.meta.env.BASE_URL}wind/wind_250hPa.geojson`, window.location.href).href,
+                maxzoom: 0, // Keep the whole world in one tile, so the streaks never break at a tile edge
+                tolerance: 0 // Do not simplify the lines any further
             });
+
+            // One streak image per wind speed class
+            windClasses.forEach((windClass, i) => {
+                map.addImage(`wind-streak-${i}`, this.drawWindStreak(windClass, 0));
+            });
+
             map.addLayer({
-                'id': 'wind-layer',
-                'type': 'raster-particle',
-                'source': 'raster-array-source',
-                'source-layer': '10winds',
-                'paint': {
-                    'raster-particle-speed-factor': 0.4,
-                    'raster-particle-fade-opacity-factor': 0.9,
-                    'raster-particle-reset-rate-factor': 0.4,
-                    'raster-particle-count': 4000,
-                    'raster-particle-max-speed': 40,
-                    'raster-particle-color': [ // Wind particle colours adapted from Mapbox demo
+                id: 'wind-layer',
+                type: 'line',
+                source: 'wind-source',
+                layout: {
+                    'line-join': 'round',
+                    'visibility': 'none' // Hidden by default
+                },
+                paint: {
+                    // Pick the streak image by the wind speed of the line (property 's', in km/h)
+                    'line-pattern': [
+                    'step',
+                    ['get', 's'],
+                    'wind-streak-0',
+                    ...windClasses.slice(1).flatMap((windClass, i) => [windClass.from, `wind-streak-${i + 1}`])
+                    ],
+                    // Faster winds get wider lines, and all lines get wider when zooming in
+                    'line-width': [
                     'interpolate',
                     ['linear'],
-                    ['raster-particle-speed'],
-                    1.5, 'rgba(134,163,171,1)',
-                    2.5, 'rgba(126,152,188,1)',
-                    4.12, 'rgba(110,143,208,1)',
-                    4.63, 'rgba(110,143,208,1)',
-                    6.17, 'rgba(15,147,167,1)',
-                    7.72, 'rgba(15,147,167,1)',
-                    9.26, 'rgba(57,163,57,1)',
-                    10.29, 'rgba(57,163,57,1)',
-                    11.83, 'rgba(194,134,62,1)',
-                    13.37, 'rgba(194,134,63,1)',
-                    14.92, 'rgba(200,66,13,1)',
-                    16.46, 'rgba(200,66,13,1)',
-                    18.0, 'rgba(210,0,50,1)',
-                    20.06, 'rgba(215,0,50,1)',
-                    21.6, 'rgba(175,80,136,1)',
-                    23.66, 'rgba(175,80,136,1)',
-                    25.21, 'rgba(117,74,147,1)',
-                    27.78, 'rgba(117,74,147,1)',
-                    29.32, 'rgba(68,105,141,1)',
-                    31.89, 'rgba(68,105,141,1)',
-                    33.44, 'rgba(194,251,119,1)',
-                    42.18, 'rgba(194,251,119,1)',
-                    43.72, 'rgba(241,255,109,1)',
-                    48.87, 'rgba(241,255,109,1)',
-                    50.41, 'rgba(256,256,256,1)',
-                    57.61, 'rgba(256,256,256,1)',
-                    59.16, 'rgba(0,256,256,1)',
-                    68.93, 'rgba(0,256,256,1)',
-                    69.44, 'rgba(256,37,256,1)'
+                    ['zoom'],
+                    1.5, ['interpolate', ['linear'], ['get', 's'], 0, 1, 150, 2.8],
+                    6, ['interpolate', ['linear'], ['get', 's'], 0, 2.2, 150, 6.2]
                     ]
-                },
-                'layout': {
-                    'visibility': 'none' // Hidden by default
                 }
             });
-            
+
             // Airports layer
             map.addSource('airports', {
                 type: 'geojson',
@@ -375,7 +464,7 @@ export default {
             // Remove existing layers and sources to avoid duplicates
             const layersToRemove = ['points-labels', 'points-dest', 'routes', 'output-extent', 'departing-isochrones', 
             'arriving-isochrones', 'arriving-isochrones-labels', 'departing-isochrones-labels', 'routes-hover', 'plane_points',
-            'departing-polygons', 'arriving-polygons'];
+            'departing-polygons', 'arriving-polygons', 'arriving-isochrones-compare', 'routes-arrows'];
             
             layersToRemove.forEach((id) => {
                 if (map.getLayer(id)) {
@@ -432,6 +521,23 @@ export default {
                     }
                 });
                 
+                // Arrows along the routes that show the direction of flight. The routes are drawn from the
+                // selected airport to the destination, so the arrows point away from it for outbound flights.
+                // The Sidebar turns them around for inbound flights.
+                map.addLayer({
+                    id: 'routes-arrows',
+                    type: 'symbol',
+                    source: 'routes',
+                    layout: {
+                        'symbol-placement': 'line',
+                        'symbol-spacing': 90,
+                        'icon-image': 'route-arrow',
+                        'icon-size': ['interpolate', ['linear'], ['zoom'], 1.5, 0.75, 6, 1.05],
+                        'icon-rotation-alignment': 'map',
+                        'icon-padding': 1
+                    }
+                });
+
                 // Track the feature currently hovered
                 let hoveredRouteId = null;
                 
@@ -463,6 +569,11 @@ export default {
                         const isDeparting = this.map.getLayoutProperty('arriving-isochrones', 'visibility') === 'none';
                         const durationInMinutes = isDeparting ? properties.Duration__minutes_ : properties.Reverse_Duration__minutes_;
                         
+                        // The route is written in the direction that is shown
+                        const routeTitle = isDeparting
+                        ? `${properties.Departure_Airport} → ${properties.Destination_Code} (${properties.Destination_Name})`
+                        : `${properties.Destination_Code} (${properties.Destination_Name}) → ${properties.Departure_Airport}`;
+
                         let popupContent = '';
                         
                         // If duration difference is toggled
@@ -504,7 +615,7 @@ export default {
                             
                             popupContent = `
                                 <div style="font-family: 'Open Sans', sans-serif; font-size: 13px; color: rgb(44, 62, 80);">
-                                    ${properties.Departure_Airport} → ${properties.Destination_Code} (${properties.Destination_Name})
+                                    ${routeTitle}
                                     <br>
                                     Duration Difference: ${durationDiffString} ${fasterOrSlower} reverse direction
                                     <br>
@@ -512,22 +623,29 @@ export default {
                                 </div>
                                            `;
                         } else { // Default case
-                            // Convert duration to hours and minutes
-                            const hours = Math.floor(durationInMinutes / 60);
-                            const minutes = durationInMinutes % 60;
-                            
-                            // Format the duration string
-                            let durationString = '';
-                            if (hours > 0) {
-                                durationString += `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-                            }
-                            if (minutes > 0) {
+                            // Convert a duration in minutes to hours and minutes
+                            const formatDuration = (duration) => {
+                                const hours = Math.floor(duration / 60);
+                                const minutes = duration % 60;
+
+                                let durationString = '';
                                 if (hours > 0) {
-                                    durationString += ' ';
+                                    durationString += `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
                                 }
-                                durationString += `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
-                            }
-                            
+                                if (minutes > 0) {
+                                    if (hours > 0) {
+                                        durationString += ' ';
+                                    }
+                                    durationString += `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+                                }
+                                return durationString;
+                            };
+
+                            // When both directions are compared, show the duration of each direction
+                            const durationLines = this.compareDirections
+                            ? `Outbound: ${formatDuration(properties.Duration__minutes_)}<br>Inbound: ${formatDuration(properties.Reverse_Duration__minutes_)}`
+                            : `Duration: ${formatDuration(durationInMinutes)}`;
+
                             let flightsPerDay;
                             if (properties.Flights_per_Day == 0) {
                                 flightsPerDay = 'subweekly flights'
@@ -542,9 +660,9 @@ export default {
                             // Default popup content
                             popupContent = `
                                 <div style="font-family: 'Open Sans', sans-serif; font-size: 13px; color: rgb(44, 62, 80);">
-                                    ${properties.Departure_Airport} → ${properties.Destination_Code} (${properties.Destination_Name})
+                                    ${this.compareDirections ? routeTitle.replace('→', '⇄') : routeTitle}
                                     <br>
-                                    Duration: ${durationString}
+                                    ${durationLines}
                                     <br>
                                     Frequency: ${flightsPerDay}
                                 </div>
@@ -765,6 +883,21 @@ export default {
         }
     });
     
+    // Dashed inbound isochrones, shown on top of the outbound ones when both directions are compared
+    map.addLayer({
+        id: 'arriving-isochrones-compare',
+        type: 'line',
+        source: 'arriving-iso',
+        paint: {
+            'line-color': getColorScale('Contour'),
+            'line-width': 2,
+            'line-dasharray': [2, 2]
+        },
+        layout: {
+            'visibility': 'none' // Hidden by default
+        },
+    });
+
     map.addSource('departing-poly', {
         type: 'geojson',
         data: departingPolygon
@@ -807,11 +940,69 @@ this.map = map;
 },
 
 unmounted() {
+    this.stopWindAnimation();
     this.map.remove();
     this.map = null;
 },
 
 methods: {
+    // Draw the streak image of one wind speed class. The streak fades in from its tail to its head,
+    // and offset (0 to 1) moves it along the image.
+    drawWindStreak(windClass, offset) {
+        const { width, height, tail, track } = windStreak;
+        const data = new Uint8ClampedArray(width * height * 4);
+
+        for (let x = 0; x < width; x++) {
+            // Position within one repeat: 0 is the start of the gap, 1 is the head of the streak
+            const position = (((x / width - offset) % 1) + 1) % 1;
+            const brightness = position < 1 - tail ? 0 : Math.pow((position - (1 - tail)) / tail, 1.6);
+            const alpha = (track + (1 - track) * brightness) * windClass.opacity;
+
+            for (let y = 0; y < height; y++) {
+                const i = (y * width + x) * 4;
+                data[i] = windClass.colour[0];
+                data[i + 1] = windClass.colour[1];
+                data[i + 2] = windClass.colour[2];
+                data[i + 3] = Math.round(alpha * 255);
+            }
+        }
+        return { width, height, data };
+    },
+
+    // Move the streaks along the wind lines by redrawing their images about 30 times per second
+    startWindAnimation() {
+        this.stopWindAnimation();
+        const start = performance.now();
+        let lastDraw = 0;
+        let nudge = false;
+
+        const frame = (now) => {
+            this.windAnimation = requestAnimationFrame(frame);
+            if (now - lastDraw < 30) {
+                return; // Skip frames in between, 30 redraws per second look smooth and are half the work
+            }
+            lastDraw = now;
+
+            const seconds = (now - start) / 1000;
+            windClasses.forEach((windClass, i) => {
+                // Faster winds move faster: about 0.06 repeats per second for the slowest class, 0.33 for the fastest
+                const repeatsPerSecond = (windClass.from + 25) / 450;
+                this.map.updateImage(`wind-streak-${i}`, this.drawWindStreak(windClass, seconds * repeatsPerSecond));
+            });
+
+            // On the globe, Mapbox keeps the drawn layers in a cache that is only refreshed when the style
+            // changes. Nudging a paint property makes it redraw the lines with the new streak images.
+            nudge = !nudge;
+            this.map.setPaintProperty('wind-layer', 'line-opacity', nudge ? 1 : 0.999, { validate: false });
+        };
+        this.windAnimation = requestAnimationFrame(frame);
+    },
+
+    stopWindAnimation() {
+        cancelAnimationFrame(this.windAnimation);
+        this.windAnimation = null;
+    },
+
     // On clicking the reset button on sidebar
     resetMapInternal() {
         // Show the 'airport-points' layer and legend
@@ -824,7 +1015,7 @@ methods: {
         // Remove additional layers and sources
         const layersToRemove = ['points-labels', 'points-dest', 'routes', 'output-extent', 
         'departing-isochrones', 'arriving-isochrones', 'arriving-isochrones-labels', 'departing-isochrones-labels',
-        'routes-hover', 'plane_points', 'departing-polygons', 'arriving-polygons'];
+        'routes-hover', 'plane_points', 'departing-polygons', 'arriving-polygons', 'arriving-isochrones-compare', 'routes-arrows'];
         layersToRemove.forEach((id) => {
             if (this.map.getLayer(id)) {
                 this.map.removeLayer(id);
@@ -1105,6 +1296,50 @@ methods: {
     font-family: monospace;
     z-index: 1;
 }
+
+/* Space between two parts of the legend */
+.legend-section + .legend-section {
+    padding-top: 6px;
+}
+
+/* Dashed line for the inbound isochrones */
+.legend-line-dashed {
+    width: 50px;
+    border-top: 2px dashed #ffffff;
+}
+
+/* Wind legend: the colours sit on a dark strip so they look like they do on the map */
+.wind-ramp {
+    width: 180px;
+    height: 12px;
+    margin-top: 8px;
+    border-radius: 3px;
+    background-color: #1c1c1c;
+    overflow: hidden;
+}
+
+.wind-ramp-colours {
+    width: 100%;
+    height: 100%;
+}
+
+/* Labels sit under 0, 50, 100 and 150 km/h on the ramp */
+.wind-ramp-labels {
+    position: relative;
+    width: 180px;
+    height: 16px;
+    margin-top: 3px;
+    font-size: 12px;
+}
+
+.wind-ramp-labels span {
+    position: absolute;
+    transform: translateX(-50%);
+}
+.wind-ramp-labels span:nth-child(1) { left: 0; transform: none; }
+.wind-ramp-labels span:nth-child(2) { left: 33.33%; }
+.wind-ramp-labels span:nth-child(3) { left: 66.67%; }
+.wind-ramp-labels span:nth-child(4) { left: auto; right: 0; transform: none; }
 
 .legend-item {
     display: flex;

@@ -14,17 +14,19 @@
         
         <!-- Sidebar elements for when airport is selected AND table is not shown -->
         <div v-if="airportSelected  && !showTable">
+            <!-- Flight direction: outbound, inbound, or both at once -->
+            <h3>Direction</h3>
+            <div class="direction-buttons">
+                <button type="button" :class="{ active: directionMode === 'outbound' }" @click="setDirection('outbound')">Outbound</button>
+                <button type="button" :class="{ active: directionMode === 'inbound' }" @click="setDirection('inbound')">Inbound</button>
+                <button type="button" :class="{ active: directionMode === 'both' }" @click="setDirection('both')">Both</button>
+            </div>
+            <div class="direction-caption">{{ directionCaption }}</div>
+
             <h3>Toggles</h3>
             <!-- Toggle Sliders -->
             <div class="slider-container">
                 <div class="slider-container">
-                    <div class="slider">
-                        <label class="switch">
-                            <input type="checkbox" id="slider-direction" v-model="sliderValues.direction" @change="toggleIsochroneLayer" />
-                            <span class="slider-round"></span>
-                        </label>
-                        <label for="slider-direction">Outbound / Inbound</label>
-                    </div>
                     <div class="slider">
                         <label class="switch">
                             <input type="checkbox" id="slider-route" v-model="sliderValues.route" @change="toggleRouteSymbology" />
@@ -45,7 +47,7 @@
                         <input type="checkbox" id="slider-wind" v-model="sliderValues.wind" @change="toggleWindLayer" />
                         <span class="slider-round"></span>
                     </label>
-                    <label for="slider-wind">Wind Layer</label>
+                    <label for="slider-wind">Jet Stream Winds</label>
                 </div>
             </div>
             <!-- Filter Sliders -->
@@ -216,6 +218,10 @@ export default {
             type: String,
             default: 'Flight Isochrones ✈'
         },
+        airportCode: {
+            type: String,
+            default: ''
+        },
     },
     data() {
         return {
@@ -227,6 +233,7 @@ export default {
                 route: false,
                 wind: false,
             },
+            compareDirections: false, // True when outbound and inbound are shown at the same time
             showTable: false,
             searchQuery: '',
             // Table Intially sorted by flights per day, descending
@@ -235,7 +242,26 @@ export default {
         };
     },
     computed: {
-        
+
+        // Which direction button is active
+        directionMode() {
+            if (this.compareDirections) {
+                return 'both';
+            }
+            return this.sliderValues.direction ? 'inbound' : 'outbound';
+        },
+
+        // Short explanation of what the map shows for the selected direction
+        directionCaption() {
+            if (this.directionMode === 'both') {
+                return `Solid lines: flying from ${this.airportCode}. Dashed lines: flying to ${this.airportCode}.`;
+            }
+            if (this.directionMode === 'inbound') {
+                return `Flight times to ${this.airportCode}`;
+            }
+            return `Flight times from ${this.airportCode}`;
+        },
+
         formattedDuration() {
             const hours = this.durationFilter;
             return `${hours} ${hours === 1 ? 'hr' : 'hrs'}`;
@@ -315,6 +341,7 @@ export default {
             this.durationFilter = 20; // Reset the slider value to 20 hours
             this.frequencyFilter = 0; 
             this.sliderValues.direction = false;
+            this.compareDirections = false;
             this.sliderValues.isoPoly = false;
             this.sliderValues.route = false;
             this.sliderValues.wind = false;
@@ -333,6 +360,29 @@ export default {
             }
         },
         
+        // Switch between outbound, inbound, or both directions at once.
+        // 'both' keeps the outbound view and adds the inbound isochrones on top as dashed lines.
+        setDirection(mode) {
+            this.sliderValues.direction = mode === 'inbound';
+            this.compareDirections = mode === 'both';
+            this.toggleIsochroneLayer();
+
+            // Recolour the routes with the same percentage scale as the legend
+            if (this.sliderValues.route) {
+                this.toggleRouteSymbology();
+            }
+
+            this.map.setLayoutProperty('arriving-isochrones-compare', 'visibility', this.compareDirections ? 'visible' : 'none');
+
+            // Turn the arrows on the routes around for inbound flights
+            if (this.map.getLayer('routes-arrows')) {
+                this.map.setLayoutProperty('routes-arrows', 'icon-rotate', this.sliderValues.direction ? 180 : 0);
+            }
+
+            // Tell App.vue to tell Map.vue which legend and popups to show
+            this.$emit('toggle-compare-directions', this.compareDirections);
+        },
+
         // Swap between arriving / departing isocrhone layers based on state of toggle
         toggleIsochroneLayer() {
             if (this.sliderValues.direction) {
@@ -485,6 +535,8 @@ export default {
                     this.map.setLayoutProperty('wind-layer', 'visibility', 'none');
                 }
             }
+            // Tell App.vue to tell Map.vue to turn the wind animation and legend on / off
+            this.$emit('toggle-wind', this.sliderValues.wind);
         },
         filterRoutes() {
             // Emit the filter value from sliders to App.vue to tell Map.vue to filter 'route' symbology layer
@@ -725,6 +777,49 @@ export default {
     right: 0px; /* Align to the left side */
     width: 120px; /* Set a fixed width of 120px */
     bottom: 0%; /* Position it at the bottom with a gap of 20px */
+}
+
+/* Outbound / Inbound / Both buttons, joined into one control */
+.direction-buttons {
+    display: flex;
+    margin-top: 8px;
+    border: 2px solid #ffffff;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.direction-buttons button {
+    flex: 1;
+    padding: 6px 0;
+    border: none;
+    background-color: transparent;
+    color: #ffffff;
+    font-family: monospace;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: color 0.3s, background-color 0.3s;
+}
+
+.direction-buttons button + button {
+    border-left: 2px solid #ffffff;
+}
+
+.direction-buttons button:hover {
+    background-color: rgba(255, 255, 255, 0.2);
+}
+
+/* The selected direction is filled in, like the other buttons on hover */
+.direction-buttons button.active {
+    color: #000;
+    background-color: #ffffff;
+}
+
+.direction-caption {
+    margin-top: 6px;
+    margin-bottom: 14px;
+    font-size: 12px;
+    color: #b5b5b5;
 }
 
 .slider-container {

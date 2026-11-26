@@ -13,6 +13,8 @@ export default defineConfig({
       targets: [
         // Copy Mapbox GL JS assets if necessary
         { src: `${mapboxSource}/dist`, dest: mapboxBaseUrl },
+        // Wind lines for the jet stream layer (made by scripts/make_wind_lines.py)
+        { src: "wind", dest: "." },
         // Include additional assets if your project requires them
       ],
     }),

@@ -27,6 +27,8 @@ export default {
     routes: null,
     showAttributionModal: false,
     showRouteLegend: false,
+    showWind: false,
+    compareDirections: false,
   }),
   methods: {
     // Reset variables when map is reset
@@ -37,6 +39,8 @@ export default {
       this.selectedAirportName = '';
       this.$refs.mapComponent.resetMapInternal();
       this.showRouteLegend = false;
+      this.showWind = false;
+      this.compareDirections = false;
     },
 
     // Toggle sidebar visibility
@@ -112,6 +116,16 @@ export default {
     handleToggleRouteLegend(value) {
             this.showRouteLegend = value;
         },
+
+    // Pass wind toggle value from sidebar to activate the wind animation and legend
+    handleToggleWind(value) {
+            this.showWind = value;
+        },
+
+    // Pass direction comparison (outbound and inbound at once) from sidebar to activate its legend and popups
+    handleToggleCompareDirections(value) {
+            this.compareDirections = value;
+        },
   },
 };
 </script>
@@ -127,6 +141,8 @@ export default {
     id="map"
     ref="mapComponent"
     :showRouteLegend="showRouteLegend"
+    :showWind="showWind"
+    :compareDirections="compareDirections"
     @select-airport="handleAirportSelection"  
     @reset-filter="resetSidebarFilter"
     @routes-loaded="handleRoutesLoaded"
@@ -137,8 +153,11 @@ export default {
     :airportSelected="selectedAirport"
     :routes="routes"
     :headerText="headerText"
+    :airportCode="selectedAirportCode"
     @filter-routes="onFilterRoutes"
     @toggle-route-legend="handleToggleRouteLegend"
+    @toggle-wind="handleToggleWind"
+    @toggle-compare-directions="handleToggleCompareDirections"
     @trigger-animation="onAnimateRoutes"
     @reset-map="resetMap"
     @update-show-table="handleShowTableUpdate"

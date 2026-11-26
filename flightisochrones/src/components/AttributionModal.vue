@@ -11,7 +11,7 @@
         <br>
         Airport Data and Locations from <a href="https://openflights.org/data/" target="_blank"><u>https://openflights.org/data/</u></a>
         <br>
-        Wind Data from <a href="https://www.ncei.noaa.gov/products/weather-climate-models/global-forecast" target="_blank"><u>NOAA</u></a>
+        Wind Data from the <a href="https://psl.noaa.gov/data/gridded/data.ncep.reanalysis.html" target="_blank"><u>NCEP/NCAR Reanalysis 1</u></a>, provided by NOAA PSL, Boulder, Colorado, USA
         <br>
         <br>
         <h3>Libraries 📚</h3>
@@ -24,7 +24,8 @@
         <br>
         <h3>Methodology 🔬</h3>
         <p>The flight data was preprocessed in ArcGIS and in Python.</p>
-        <p>The wind data was processed by Mapbox and made available as a raster array.</p>
+        <p>The wind layer shows the 1991-2020 annual average wind at 250 hPa (~10 km, a typical cruising altitude).
+          <br>Each wind line follows that wind for one day and was calculated in Python.</p>
         <br>
         <h3>Notes 📝</h3>
         <li>Some newer airports such as BER may be excluded from the data
