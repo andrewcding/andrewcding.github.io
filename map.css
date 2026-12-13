@@ -1,0 +1,263 @@
+/* What the travel map and the hiking map share: the frame (a map that fills the window, with the header,
+   the stats and the buttons floating over it), the side panel, the large photo and the hover cards.
+   map.js is the script that goes with it. Each page adds its own rules in its own <style>. */
+
+/* The map fills the whole window; the header and the controls float over it with no bars. Clicks and
+   drags between them go through to the map. */
+body.map-page { height: 100vh; height: 100dvh; overflow: hidden; }
+
+/* How long the panel, the header, the footer and the map take to slide when the panel opens, and
+   when it closes. Opening keeps pace with the map's own glide to what was opened: 1.4 s on the same
+   curve (Mapbox's default easing is CSS "ease"). */
+body { --slide: 0.6s; }
+body.panel-open { --slide: 1.4s; }
+/* With the panel open the map is slid aside by half of what the panel covers (map.js sets
+   --shift-x / --shift-y), on the panel's own timing, so map, panel, header and footer move as one.
+   The Mapbox logo is slid back by as much and so stays where it is. */
+#map {
+    position: absolute;
+    inset: 0;
+    transform: translate(var(--shift-x, 0px), var(--shift-y, 0px));
+    transition: transform var(--slide) ease;
+}
+#map .mapboxgl-ctrl-bottom-left {
+    transform: translate(calc(-1 * var(--shift-x, 0px)), calc(-1 * var(--shift-y, 0px)));
+    transition: transform var(--slide) ease;
+}
+@media (prefers-reduced-motion: reduce) { #map, #map .mapboxgl-ctrl-bottom-left { transition: none; } }
+
+.map-page .site-header,
+.map-foot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    pointer-events: none;
+}
+.map-page .site-header { top: 0; }
+.map-page .site-header a,
+.map-foot button { pointer-events: auto; }
+
+.map-foot {
+    bottom: 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 12px 20px;
+    padding: 14px var(--pad) 18px;
+}
+
+/* map.js adds .over-map to whatever sits over the globe instead of the dark space around it:
+   the light text turns dark there, so it stays readable once you zoom in */
+.over-map {
+    --text: #29292f;
+    --muted: rgba(41, 41, 47, 0.68);
+    --line: rgba(41, 41, 47, 0.32);
+    --bg: #e6e6e6;
+}
+.map-page .wordmark, .map-page .icons a { color: var(--text); }
+.map-page .wordmark, .map-page .icons a, .stats span, .stats b, .controls button { transition: color 0.2s; }
+.stats > span { color: var(--muted); }
+/* a soft dark halo keeps the light text readable where it crosses the glow at the globe's rim */
+.map-page .site-header a:not(.over-map),
+.stats > span:not(.over-map):not(.tip) { text-shadow: 0 0 5px var(--bg), 0 0 2px var(--bg); }
+
+/* the Mapbox logo sits above the stats instead of under them */
+.map-page .mapboxgl-ctrl-bottom-left { bottom: calc(var(--foot, 62px) - 10px); left: calc(var(--pad) - 10px); }
+
+.stats { margin: 0; font-size: 14px; color: var(--muted); }
+.stats b { font-weight: 400; color: var(--text); }
+
+.controls { display: flex; justify-content: flex-end; gap: 4px; }
+.controls button {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+.controls svg { width: 15px; height: 15px; fill: currentColor; }
+
+/* side panel */
+.panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    width: min(var(--panel-w, 400px), 100vw);   /* a page can widen it (map.js, setPanelWidth) */
+    padding: 24px 24px 32px;
+    overflow-y: auto;
+    background: var(--bg);
+    border-left: 1px solid var(--line);
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform var(--slide) ease, visibility var(--slide), width var(--slide) ease;
+    scrollbar-width: thin;
+    scrollbar-color: #555 transparent;
+    overscroll-behavior: contain;   /* scrolling to its end does not scroll or bounce the page behind */
+}
+.panel.open { transform: none; visibility: visible; }
+
+.panel-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.panel-kicker { margin: 0 40px 4px 0; font-size: 13.5px; color: var(--muted); }
+.panel-title { margin: 0 40px 16px 0; font-size: 24px; font-weight: 400; line-height: 1.25; }
+.panel-meta { margin: -8px 0 18px; font-size: 14.5px; color: var(--muted); }
+.panel h3 { margin: 26px 0 10px; font-size: 14px; font-weight: 400; color: var(--muted); }
+
+.textlink {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+}
+
+/* a photo opened large: it covers the page until it is closed (the button, Escape, or a click beside
+   it); the arrows at the sides go to the other photos of the same set */
+.viewer {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 56px var(--pad) 26px;
+    border: 0;
+    background: rgba(33, 33, 38, 0.96);
+    color: var(--text);
+    cursor: zoom-out;
+}
+.viewer[open] { display: flex; align-items: center; justify-content: center; animation: viewer-in 0.2s ease-out; }
+.viewer::backdrop { background: none; }
+@keyframes viewer-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .viewer[open] { animation: none; } }
+.viewer figure { display: flex; flex-direction: column; align-items: center; gap: 14px; max-height: 100%; margin: 0; }
+.viewer img {
+    display: block;
+    max-width: 100%;
+    max-height: calc(100vh - 150px);
+    max-height: calc(100dvh - 150px);
+    border-radius: 4px;
+    cursor: default;
+}
+.viewer figcaption { max-width: 640px; font-size: 15px; text-align: center; cursor: default; }
+.viewer figcaption span { margin-left: 10px; font-size: 13.5px; color: var(--muted); }
+/* a photo's own caption, where it has one */
+.viewer figcaption p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.viewer figcaption p:empty { display: none; }
+.viewer.captioned img { max-height: calc(100vh - 230px); max-height: calc(100dvh - 230px); }
+.viewer .panel-close { position: fixed; top: 18px; right: calc(var(--pad) - 8px); }
+.viewer-step {
+    position: fixed;
+    top: 50%;
+    width: 48px;
+    height: 72px;
+    margin-top: -36px;
+    padding: 0 0 6px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 38px;
+    line-height: 1;
+    cursor: pointer;
+}
+#viewer-prev { left: calc(var(--pad) - 14px); }
+#viewer-next { right: calc(var(--pad) - 14px); }
+.viewer.single .viewer-step { display: none; }
+.viewer { padding-left: calc(var(--pad) + 44px); padding-right: calc(var(--pad) + 44px); }
+
+/* a grid of small photos in the panel: clicking one opens it large */
+.thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.thumbs button {
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--tile);
+    aspect-ratio: 1;
+    cursor: zoom-in;
+}
+.thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.88); transition: filter 0.2s; }
+
+/* hover cards and labels, in the dark of the page and the side panel */
+.mapboxgl-popup { pointer-events: none; }
+.mapboxgl-popup-tip { display: none; }
+.mapboxgl-popup-content {
+    padding: 7px 12px 8px;
+    border: 1px solid rgba(230, 230, 230, 0.13);
+    border-radius: 4px;
+    background: #29292f;
+    color: #e6e6e6;
+    font-family: inherit;
+    line-height: 1.35;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+.map_label { font-size: 15px; font-weight: 400; }
+
+/* with the panel open, the header and the footer end where the panel begins instead of running
+   under it (map.js adds .panel-open); on a phone the panel is a bottom sheet, so nothing moves */
+@media (min-width: 701px) {
+    .map-page .site-header, .map-foot { transition: right var(--slide) ease; }
+    .panel-open .site-header, .panel-open .map-foot { right: min(var(--panel-w, 400px), 100vw); }
+}
+
+/* Hover styles only where the pointer can hover: after a tap on a phone nothing stays lit. */
+@media (hover: hover) {
+    .map-page .wordmark:hover, .map-page .icons a:hover { color: var(--muted); }
+    .controls button:hover, .panel-close:hover, .textlink:hover, .viewer-step:hover { color: var(--text); }
+    .thumbs button:hover img { filter: none; }
+}
+
+@media (max-width: 700px) {
+    .map-foot { padding: 12px var(--pad) 14px; }
+    .stats { font-size: 13px; }
+
+    /* fingers: larger buttons */
+    .controls button, .panel-close { width: 40px; height: 40px; }
+    .panel-close { top: 10px; right: 10px; }
+
+    /* the panel becomes a bottom sheet */
+    .panel {
+        top: auto;
+        left: 0;
+        width: 100%;
+        max-height: 60vh;
+        max-height: 60dvh;
+        padding: 20px 20px 26px;
+        border-left: 0;
+        border-top: 1px solid var(--line);
+        border-radius: 14px 14px 0 0;
+        transform: translateY(100%);
+    }
+
+    /* the photo takes the full width; the arrows drop to the bottom corners, beside its caption */
+    .viewer { padding: 60px 12px 22px; background: #212126; }   /* solid: the sheet's text would show through */
+    .viewer figure { width: 100%; }
+    .viewer figcaption { padding: 0 44px; }
+    .viewer figcaption span { display: block; margin: 3px 0 0; }
+    .viewer-step { top: auto; bottom: 14px; height: 56px; margin: 0; }
+    #viewer-prev { left: 4px; }
+    #viewer-next { right: 4px; }
+}

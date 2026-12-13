@@ -1,368 +1,176 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    
-    
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>Andrew Ding</title>
-    
+    <title>Experience · Andrew Ding</title>
+    <meta name="description" content="Education and work experience of Andrew Ding: MIT, ETH Zürich, University of Waterloo, Capital One, EPFL and more.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2329292f'/%3E%3Ctext x='16' y='22' font-family='Inter,Arial,sans-serif' font-size='17' fill='%23e6e6e6' text-anchor='middle'%3EA.%3C/text%3E%3C/svg%3E">
+
     <link rel="preconnect" href="https://rsms.me/">
     <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
-    
-    <!-- Font Awesome-->
-    <script src="https://kit.fontawesome.com/baa8a15a0c.js" crossorigin="anonymous"></script>
-    
-    <style>
-        
-        :root { font-family: 'Inter', sans-serif; }
-        @supports (font-variation-settings: light) {
-            :root { font-family: 'Inter var', sans-serif; }
-        }
-        
-        body {
-            background-color: #29292f;
-            color: #e6e6e6;
-        }
-        
-        .link { color: #e6e6e6; 
-            text-decoration:none;
-        } 
-        
-        .link:hover { color: #949794; 
-        }
-        
-        .alt_text { color: #949794;
-            font-size: 15px; 
-        } 
-        
-        .alt_link { color: #949794;
-            text-decoration:none;
-        } 
-        
-        .alt_link:hover { color: #e6e6e6;
-        } 
-        
-        .text_up p {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            
-            /* Apply animation to this element */	
-            animation: text_up 1s ease-out; 
-        }
-        
-        
-        .text_down p {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            
-            /* Apply animation to this element */	
-            animation: text_down 1s ease-out; 
-        }
-        
-        .text_down i {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            
-            /* Apply animation to this element */	
-            animation: text_down 1s ease-out; 
-        }
-
-        
-        /* Move it (define the animation) */
-        @keyframes text_up {
-            0%   { 
-                transform: translateY(50%); 		
-            }
-            100% { 
-                transform: translateY(0%); 
-            }
-        }
-        
-        /* Move it (define the animation) */
-        @keyframes text_up_button {
-            0%   { 
-                transform: translateY(100%); 		
-            }
-            100% { 
-                transform: translateY(0%); 
-            }
-        }
-        
-        /* Move it (define the animation) */
-        @keyframes text_down {
-            0%   { 
-                transform: translateY(-100%); 		
-            }
-            100% { 
-                transform: translateY(0%); 
-            }
-        }
-        
-        .fade-in-text { animation: fadeIn 1.4s; }
-        
-        @keyframes fadeIn {
-            0% { opacity: 0.00; }
-            20% { opacity: 0.02; }
-            100% { opacity: 1; }
-        }
-        
-        /* Style the buttons that are used to open and close the accordion panel */
-        .accordion {
-            background-color: #29292f;
-            color: #e6e6e6;
-            cursor: pointer;
-            padding: 9px;
-            width: 100%;
-            text-align: left;
-            border: none;
-            outline: none;
-            transition: 0.4s;
-            font-family: 'Inter';
-            font-style: normal;
-            font-weight: 300;
-            font-size: 20px;
-            line-height: 24px;
-            
-            animation: fadeIn 1.4s; 
-        }
-        
-        
-        /* Add a background color to the button if it is clicked on (add the .active class with JS), and when you move the mouse over it (hover) */
-        
-        
-        .active {
-            color: #e6e6e6;
-        }
-        .accordion:hover {
-            color: #949794;
-        }
-        
-        
-        .accordion:after {
-            content: '+'; /* Unicode character for "plus" sign (+) */
-            font-size: 30px;
-            color: #949794;
-            float: right;
-            vertical-align: middle;
-            line-height: 0.0em;
-            margin-left: 5px;
-        }
-        
-        .accordion:hover::after {
-            content: '+'; /* Unicode character for "plus" sign (+) */
-            color: #e6e6e6;
-        }
-        
-        .active:after {
-            content: "-"; /* Unicode character for "minus" sign (-) */
-        }
-        
-        .active:hover::after {
-            content: "-";
-            color: #e6e6e6;
-        }
-        
-        /* Style the accordion panel. Note: hidden by default */
-        .panel {
-            padding: 0px 10px;
-            width: 100%;
-            background-color: #29292f;
-            color: #e6e6e6;
-            font-size: 15px;
-            display: none;
-            overflow: hidden;
-            line-height: 20px;
-        }
-
-        .subtitle {
-            position: relative;
-            left: 7px;
-            margin-top:6px;
-            font-size: 28px;
-            color: #e6e6e6;
-            animation: fadeIn 1.4s; 
-        }
-        
-        .float-child {
-            width: 350px;
-            float: left;
-            padding: 15px;
-            padding-right: 80px !important;
-        }  
-        
-        @media only screen and (max-width: 600px) {
-            .float-child{
-                width: min(80%, 300px);
-            }
-        }
-        
-        /* Scrollbar styling for the entire page */
-        html, body {
-            scrollbar-width: thin; /* For Firefox */
-            scrollbar-color: #555 #222; /* Thumb color and track color */
-        }
-    </style>
-    
+    <link rel="stylesheet" href="site.css?v=6">
 </head>
 <body>
-    <main>
-        <div>
-            <a href="./" class="link">
-                <div class ='text_down fade-in-text'>
-                    <p style="position: absolute;
-                    width: 186px;
-                    height: 76px;
-                    left: 38px;
-                    top: 5px;
-                    
-                    font-family: 'Inter';
-                    font-style: normal;
-                    font-weight: 300;
-                    font-size: 20px;
-                    line-height: 24px;"
-                    >Andrew<br>Ding.</p>
-                    
-                </div>
+    <header class="site-header">
+        <a class="wordmark" href="index.html">Andrew<br>Ding.</a>
+        <nav class="site-nav" aria-label="Site">
+            <a href="maps.html">maps</a>
+            <a href="aboutme.html">about me</a>
+            <a href="experience.html" aria-current="page">experience</a>
+            <a href="achievements.html">achievements</a>
+            <a class="gap" href="photo.html">photo</a>
+            <a href="travel.html">travel</a>
+            <a href="hiking.html">hiking</a>
+            <a href="pdfs/resume.pdf">resume</a>
+        </nav>
+        <div class="icons">
+            <a href="mailto:anding@student.ethz.ch" aria-label="Email">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.3 6.2A2 2 0 0 1 4 5h16a2 2 0 0 1 1.7 1.2L12 13 2.3 6.2z"/><path d="M2 8.4V17a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8.4l-9.4 6.6a1 1 0 0 1-1.2 0L2 8.4z"/></svg>
             </a>
-            
-            <div
-            style="position: relative;
-            left: 5%;
-            top: 150px;
-            width: 88%;
-            font-family: 'Inter';
-            font-style: normal;
-            font-weight: 300;
-            font-size: 20px;
-            line-height: 24px;
-            padding-bottom:100px;"
-            >
-
-            <h2 class="subtitle">Educational</h2>
-
-            <button class="accordion">Massachusetts Institute of Technology<span class="alt_text"><br>Visiting Student · Sep 2026 - Feb 2027</span></button>
-            <div class="panel">
-                <div class="float-child">Conducting Master's Thesis at City Form Lab (DUSP)
-                </div>
-            </div>
-
-            <button class="accordion">ETH Zürich<span class="alt_text"><br>Master in Data Science · Sep 2024 - Aug 2026</span></button>
-            <div class="panel">
-                <div class="float-child">Master of Science ETH in Data Science
-                </div>
-            </div>
-
-            <button class="accordion">University of Waterloo<span class="alt_text"><br>Honours Geomatics & Joint Honours Mathematics · Sep 2019 - Jun 2024</span></button>
-            <div class="panel">
-                <div class="float-child">Bachelor of Environmental Studies<br>Cumulative Average: 96.3%<br><br>
-                    Diploma of Excellence in Geographic Information Systems and Certificate in Global Experience.
-                </div>
-            </div>
-
-            
-            <button class="accordion">National University of Singapore<span class="alt_text"><br>Exchange Semester · Aug 2022 - Nov 2022</span></button>
-            <div class="panel">
-                <div class="float-child">
-                    Average Grade: 4.67/5.00
-                </div>
-            </div>
-
-            <br>
-            <br>
-
-            <h2 class="subtitle">Professional</h2>
-
-            <button class="accordion">Center for Sustainable Future Mobility - ETH Zürich <span class="alt_text"><br>Research Assistant · Dec 2024 - Present</span></button>
-            <div class="panel">
-                <div class="float-child">Currently working on the <a href="https://csfm.ethz.ch/en/research/integrative-projects/digital-twin.html" class ='alt_link' target="_blank">Digital Twin of Switzerland</a> project.
-                </div>
-            </div>
-            <button class="accordion">Capital One <span class="alt_text"><br>Co-op/Intern Data Science · May 2023 - Aug 2023</span></button>
-            <div class="panel">
-                <div class="float-child">Adapted a Markov chain model by overhauling the process of training and validating transition matrices. These matrices forecast customer charge-off rates by predicting future delinquency progression over several statements.
-                </div>
-            </div>
-            <button class="accordion">BA Consulting Group Ltd. <span class="alt_text"><br>Spatial Data Analyst · Jan 2023 - Apr 2023</span></button>
-            <div class="panel">
-                <div class="float-child">Designed and developed <a href="./BAdurham" class ='alt_link' target="_blank">interactive web applications</a> using Mapbox GL JS and Turf.js, empowering both clients and colleagues to make data-driven decisions through easy-to-use spatial analysis tools.
-                </div>
-                <div class="float-child">Streamlined transit reach modeling and analysis efforts by developing an automation script that converts GTFS files into a Network Dataset, resulting in more efficient and accurate transit network analysis.
-                </div>
-            </div>
-            <button class="accordion">Urban Demography Lab - EPFL <span class="alt_text"><br>Research Intern · May 2022 - Jul 2022</span></button>
-            <div class="panel">
-                <div class="float-child">Conducted in-depth exploratory spatial analysis using R and various packages such as sf, raster, and ggplot, utilizing a combination of raster and microdata to analyze demographic trends over different temporal periods.
-                </div>
-                <div class="float-child">Developed a methodology to categorize and assign sets of census polygons to functional urban areas in developing countries, resulting in a more accurate representation of demographic data, to be used in a future research publication.
-                </div>
-            </div>
-            <button class="accordion">Region of Waterloo <span class="alt_text"><br>Engineering and Planning Student Coordinator · Sep 2021 - Dec 2021</span></button>
-            <div class="panel">
-                <div class="float-child">Developed efficient workflows and methods using ArcGIS Pro to automate the identification and removal of extraneous line segments, reducing the runtime of water distribution model simulations and improving overall performance.
-                </div>
-                <div class="float-child">Conducted data analysis using Python to compare and validate the accuracy of predicted discharge flow against calculated discharge flow, as well as identify deviations in discharge flow during water break events.
-                </div>
-            </div>
-            <button class="accordion">Environment and Climate Change Canada <span class="alt_text"><br>Geospatial Technician · Jan 2021 - Apr 2021</span></button>
-            <div class="panel">
-                <div class="float-child"> Created multiple geoprocessing tools using ArcGIS ModelBuilder to streamline the analysis of vector features, and incorporated the results into an interactive dashboard using PowerBI for easy visualization and interpretation.
-                </div>
-                <div class="float-child">Utilized NDVI and EVI rasters, accessed through NASA Earthdata, to assess vegetation levels in the wintering ranges of migratory birds. This research was <a href="https://doi.org/10.1139/cjz-2021-0207" class ='alt_link' target="_blank">published</a>, providing valuable insights on the habitats of these species.
-                </div>
-            </div>
-            <button class="accordion">City of Peterborough <span class="alt_text"><br>Heritage GIS Student · May 2020 - Aug 2020</span></button>
-            <div class="panel">
-                <div class="float-child">
-                    Refined and deployed an <a href="https://webmap.peterborough.ca/heritagewalkingtour/" class ='alt_link' target="_blank">interactive walking tour webapp</a> using ArcGIS Webapp Builder and ArcGIS Online, providing users with a dynamic and engaging way to explore a given historical interest.
-                </div>
-            </div>
+            <a href="https://www.linkedin.com/in/andrewcding/" target="_blank" rel="noopener" aria-label="LinkedIn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+            </a>
         </div>
-        
-        
-        <div class ='text_down fade-in-text'>
-            <a class="link" href="https://www.linkedin.com/in/andrewcding/" target="_blank"><i class="fa-brands fa-linkedin fa-lg"  
-                style="position: absolute;
-                width: 15px;
-                height: 15px;
-                right: 50px;
-                top: 40px;"></i></a>
-                
-                <a class="link" href="mailto:anding@student.ethz.ch"><i class="fa-solid fa-envelope fa-lg"  
-                    style="position: absolute;
-                    width: 15px;
-                    height: 15px;
-                    right: 90px;
-                    top: 40px;"></i></a>
-                    
-                    
+    </header>
+
+    <main>
+        <h1 class="page-title rise">experience.</h1>
+        <nav class="jump rise" style="--i:1" aria-label="On this page">
+            <a href="#education">education</a>
+            <a href="#work">work</a>
+            <a href="pdfs/resume.pdf">resume</a>
+        </nav>
+
+        <section class="list rise" style="--i:2">
+            <h2 id="education">Education</h2>
+
+            <article class="entry">
+                <p class="when">Sep 2026 – Present</p>
+                <div class="body">
+                    <h3>Massachusetts Institute of Technology <a class="mark-link" href="https://www.mit.edu/" target="_blank" rel="noopener" aria-label="MIT website"><img class="mark lettering" src="imgs/mit-logo.png" alt="" height="20"></a></h3>
+                    <p class="role">Visiting Student <span class="where">· Cambridge, MA</span></p>
+                    <p>Conducting Master's Thesis at City Form Lab (DUSP)</p>
                 </div>
-            </div>
-            <!-- <hr class = 'bottom_line' style="opacity: 0.25"> -->
-        </main>
-        <script>
-            var acc = document.getElementsByClassName("accordion");
-            var i;
-            
-            for (i = 0; i < acc.length; i++) {
-                acc[i].addEventListener("click", function() {
-                    /* Toggle between adding and removing the "active" class,
-                    to highlight the button that controls the panel */
-                    this.classList.toggle("active");
-                    
-                    /* Toggle between hiding and showing the active panel */
-                    var panel = this.nextElementSibling;
-                    if (panel.style.display === "block") {
-                        panel.style.display = "none";
-                    } else {
-                        panel.style.display = "block";
-                    }
-                });
-            }
-        </script>
-    </body>
-    </html>
+            </article>
+
+            <article class="entry">
+                <p class="when">Sep 2024 – Present</p>
+                <div class="body">
+                    <h3>ETH Zürich <a class="mark-link" href="https://ethz.ch/en.html" target="_blank" rel="noopener" aria-label="ETH Zürich website"><img class="mark lettering eth" src="imgs/eth-logo.png?v=3" alt="" height="20"></a></h3>
+                    <p class="role">Master in Data Science <span class="where">· Zürich, CH</span></p>
+                    <p>Master of Science ETH in Data Science<br>Average Grade: 5.6/6</p>
+                </div>
+            </article>
+
+            <article class="entry">
+                <p class="when">Sep 2019 – May 2024</p>
+                <div class="body">
+                    <h3>University of Waterloo <a class="mark-link" href="https://uwaterloo.ca/" target="_blank" rel="noopener" aria-label="University of Waterloo website"><img class="mark crest" src="imgs/uwaterloo-logo.png" alt="" height="20"></a></h3>
+                    <p class="role">Honours Geomatics &amp; Joint Honours Mathematics <span class="where">· Waterloo, ON</span></p>
+                    <p>Bachelor of Environmental Studies<br><span class="more" tabindex="0" aria-describedby="uw-rank">Cumulative Average: 96.3%<span class="more-text" id="uw-rank" role="tooltip">Faculty Rank: 1st of 2,362 students (all years)<br>Graduating Class Rank: 13th across all faculties</span></span></p>
+                    <p>Diploma of Excellence in Geographic Information Systems<br>Certificate in Global Experience</p>
+                </div>
+            </article>
+
+            <article class="entry">
+                <p class="when">Aug 2022 – Nov 2022</p>
+                <div class="body">
+                    <h3>National University of Singapore <a class="mark-link" href="https://nus.edu.sg/" target="_blank" rel="noopener" aria-label="National University of Singapore website"><img class="mark crest" src="imgs/nus-logo.png" alt="" height="20"></a></h3>
+                    <p class="role">Exchange Semester <span class="where">· Singapore</span></p>
+                    <p>Average Grade: 4.67/5.00</p>
+                </div>
+            </article>
+        </section>
+
+        <section class="list rise" style="--i:3">
+            <h2 id="work">Work</h2>
+
+            <article class="entry">
+                <p class="when">Sep 2026 – Present</p>
+                <div class="body">
+                    <h3>City Form Lab - <a class="mark-link" href="https://cityform.mit.edu/" target="_blank" rel="noopener"><img class="mark lettering named" src="imgs/mit-logo.png" alt="Massachusetts Institute of Technology" height="20"></a></h3>
+                    <p class="role">Visiting Researcher <span class="where">· Cambridge, MA</span></p>
+                    <p>Extending the Urban Network Analysis pedestrian flow model with socioeconomic interaction terms as part of my Master's thesis, in order to test whether pedestrian flows are stratified by income.</p>
+                    <p>Calibrating income-disaggregated flow predictors against roughly 1,000 observed pedestrian counts using Poisson, negative binomial, and penalized GLM regressions.</p>
+                </div>
+            </article>
+
+            <article class="entry">
+                <p class="when">Dec 2024 – Aug 2026</p>
+                <div class="body">
+                    <h3>Center for Sustainable Future Mobility - <a class="mark-link" href="https://csfm.ethz.ch/en/" target="_blank" rel="noopener"><img class="mark lettering eth named" src="imgs/eth-zurich-logo.png" alt="ETH Zürich" height="20"></a></h3>
+                    <p class="role">Research Assistant <span class="where">· Zürich, CH</span></p>
+                    <p>Built an <a href="eth-webmap/" target="_blank" rel="noopener">interactive validation platform</a> for the <a href="https://csfm.ethz.ch/en/research/integrative-projects/digital-twin.html" target="_blank" rel="noopener">Digital Twin of Switzerland</a> project to benchmark and visualize large-scale agent-based transport simulation outputs against ground truth data, with in-browser DuckDB preprocessing of raw MATSim output.</p>
+                    <p>Developed a <a href="https://doi.org/10.3929/ethz-c-000803133" target="_blank" rel="noopener">multinomial logit framework</a> for secondary location choice that jointly selects travel mode and destination using location attractiveness and distance decay, evaluated against Swiss Microcensus data and the eqasim/MATSim pipeline.</p>
+                </div>
+            </article>
+
+            <article class="entry">
+                <p class="when">May 2023 – Aug 2023</p>
+                <div class="body">
+                    <h3>Capital One <a class="mark-link" href="https://www.capitalone.com/" target="_blank" rel="noopener" aria-label="Capital One website"><img class="mark capone" src="imgs/capitalone-logo.png" alt="" height="20"></a></h3>
+                    <p class="role">Co-op/Intern Data Science <span class="where">· Toronto, ON</span></p>
+                    <p>Adapted a Markov chain model by overhauling the process of training and validating transition matrices. These matrices forecast customer charge-off rates by predicting future delinquency progression over several statements.</p>
+                </div>
+            </article>
+
+            <article class="entry">
+                <p class="when">Jan 2023 – Apr 2023</p>
+                <div class="body">
+                    <h3>BA Consulting Group Ltd. <a class="mark-link" href="https://www.bagroup.com/" target="_blank" rel="noopener" aria-label="BA Group website"><img class="mark square" src="imgs/bagroup-logo.png" alt="" height="20"></a></h3>
+                    <p class="role">Spatial Data Analyst <span class="where">· Toronto, ON</span></p>
+                    <p>Designed and developed <a href="BAdurham.html" target="_blank" rel="noopener">interactive web applications</a> using Mapbox GL JS and Turf.js, empowering both clients and colleagues to make data-driven decisions through easy-to-use spatial analysis tools.</p>
+                    <p>Streamlined transit reach modelling and analysis efforts by developing an automation script that converts GTFS files into a Network Dataset, resulting in more efficient and accurate transit network analysis.</p>
+                </div>
+            </article>
+
+            <article class="entry">
+                <p class="when">May 2022 – Jul 2022</p>
+                <div class="body">
+                    <h3>Urban Demography Lab - <a class="mark-link" href="https://www.epfl.ch/labs/urbdemo/" target="_blank" rel="noopener"><img class="mark lettering epfl named" src="imgs/epfl-logo.png?v=3" alt="EPFL" height="20"></a></h3>
+                    <p class="role">Research Intern <span class="where">· Lausanne, CH</span></p>
+                    <p>Conducted in-depth exploratory spatial analysis using R and various packages such as sf, raster, and ggplot, utilizing a combination of raster and microdata to analyze demographic trends over different temporal periods.</p>
+                    <p>Developed a methodology to categorize and assign sets of census polygons to functional urban areas in developing countries, resulting in a more accurate representation of demographic data. The method was <a href="https://doi.org/10.1016/j.habitatint.2026.103964" target="_blank" rel="noopener">published</a> in Habitat International in 2026.</p>
+                </div>
+            </article>
+
+            <article class="entry">
+                <p class="when">Sep 2021 – Dec 2021</p>
+                <div class="body">
+                    <h3>Region of Waterloo <a class="mark-link" href="https://www.regionofwaterloo.ca/" target="_blank" rel="noopener" aria-label="Region of Waterloo website"><img class="mark crest row" src="imgs/regionofwaterloo-logo.png?v=2" alt="" height="20"></a></h3>
+                    <p class="role">Engineering and Planning Student Coordinator <span class="where">· Kitchener, ON</span></p>
+                    <p>Developed efficient workflows and methods using ArcGIS Pro to automate the identification and removal of extraneous line segments, reducing the runtime of water distribution model simulations and improving overall performance.</p>
+                    <p>Conducted data analysis using Python to compare and validate the accuracy of predicted discharge flow against calculated discharge flow, as well as identify deviations in discharge flow during water break events.</p>
+                </div>
+            </article>
+
+            <article class="entry">
+                <p class="when">Jan 2021 – Apr 2021</p>
+                <div class="body">
+                    <h3>Environment and Climate Change Canada <a class="mark-link" href="https://www.canada.ca/en/environment-climate-change.html" target="_blank" rel="noopener" aria-label="Environment and Climate Change Canada website"><img class="mark flag" src="imgs/canada-logo.png" alt="" height="20"></a></h3>
+                    <p class="role">Geospatial Technician <span class="where">· Remote</span></p>
+                    <p>Created multiple geoprocessing tools using ArcGIS ModelBuilder to streamline the analysis of vector features, and incorporated the results into an interactive dashboard using PowerBI for easy visualization and interpretation.</p>
+                    <p>Utilized NDVI and EVI rasters, accessed through NASA Earthdata, to assess vegetation levels in the wintering ranges of migratory birds. This research was <a href="https://doi.org/10.1139/cjz-2021-0207" target="_blank" rel="noopener">published</a>, providing valuable insights on the habitats of these species.</p>
+                </div>
+            </article>
+
+            <article class="entry">
+                <p class="when">May 2020 – Aug 2020</p>
+                <div class="body">
+                    <h3>City of Peterborough <a class="mark-link" href="https://www.peterborough.ca/" target="_blank" rel="noopener" aria-label="City of Peterborough website"><img class="mark ptbo" src="imgs/peterborough-logo.png?v=2" alt="" height="20"></a></h3>
+                    <p class="role">Heritage GIS Student <span class="where">· Peterborough, ON</span></p>
+                    <p>Refined and deployed an interactive walking tour webapp using ArcGIS Webapp Builder and ArcGIS Online, providing users with a dynamic and engaging way to explore a given historical interest.</p>
+                </div>
+            </article>
+        </section>
+
+        <a class="to-top" href="#top"><span aria-hidden="true">↑</span> back to top</a>
+    </main>
+
+    <footer class="site-footer">
+        <span>Andrew Ding · Cambridge, MA</span>
+        <span><a href="mailto:anding@student.ethz.ch">email</a><a href="https://www.linkedin.com/in/andrewcding/" target="_blank" rel="noopener">linkedin</a></span>
+    </footer>
+</body>
+</html>

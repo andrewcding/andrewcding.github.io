@@ -1,1 +1,4 @@
 webmap-src/
+__pycache__/
+# raw GPS recordings (input of tools/build_hiking_data.py): kept on this computer, not published
+gpx/

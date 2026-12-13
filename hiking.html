@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hiking map · Andrew Ding</title>
+    <meta name="description" content="A globe of the hikes Andrew Ding has recorded, each with its route and elevation profile.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2329292f'/%3E%3Ctext x='16' y='22' font-family='Inter,Arial,sans-serif' font-size='17' fill='%23e6e6e6' text-anchor='middle'%3EA.%3C/text%3E%3C/svg%3E">
+
+    <link rel="preconnect" href="https://rsms.me/">
+    <link rel="preconnect" href="https://api.mapbox.com" crossorigin>
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+    <link href="https://api.mapbox.com/mapbox-gl-js/v2.13.0/mapbox-gl.css" rel="stylesheet">
+    <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="map.css">
+    <!-- None of these holds the page up, and they run in this order. map.js comes before Mapbox's own
+         script on purpose: it asks for the base map's style at once, while that script is still downloading. -->
+    <script defer src="map.js"></script>
+    <script defer src="https://api.mapbox.com/mapbox-gl-js/v2.13.0/mapbox-gl.js"></script>
+    <script defer src="hiking-data.js"></script>
+    <script defer src="hiking.js"></script>
+
+    <style>
+        /* What only the hiking map has: the year chips, a hike's numbers, profile and photo spots, the lists
+           and the table of hikes. The frame, the panel, the large photo and the hover labels are in map.css,
+           shared with the travel map. */
+
+        /* the year chips sit in the middle, between the stats and the buttons */
+        .map-foot { grid-template-columns: 1fr auto 1fr; }
+
+        .stats { white-space: nowrap; }
+
+        .map-foot.wrapped .stats { white-space: normal; }
+
+        /* the count of hikes opens the list of them: dotted-underlined, as the clickable stats on the travel map */
+        .stats button {
+            padding: 0;
+            border: 0;
+            background: none;
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+            text-decoration: underline dotted var(--line);
+            text-underline-offset: 4px;
+        }
+
+        .stats button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 2px; }
+
+        .years { display: flex; gap: 8px; }
+        .years .chip { flex: none; white-space: nowrap; }
+
+        .controls #tilt { width: auto; padding: 0 8px; font-size: 13px; font-weight: 400; letter-spacing: 0.04em; }
+        .controls #tilt[aria-pressed="true"] { color: var(--text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
+        .panel-back { margin: 0 40px 12px 0; font-size: 13.5px; }
+
+        .panel h3 button { color: var(--text); }
+
+        .panel-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 16px;
+            padding-top: 12px;
+            border-top: 1px solid var(--line);
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        .textlink:disabled { opacity: 0.35; cursor: default; }
+
+        /* a hike's numbers */
+        .figures {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 14px 20px;
+            margin: 0 0 22px;
+        }
+
+        .figures div { display: flex; flex-direction: column; }
+        .figures dt { order: 2; font-size: 13px; color: var(--muted); }
+        .figures dd { margin: 0; font-size: 21px; font-weight: 400; line-height: 1.3; }
+        .figures dd small { font-size: 13.5px; font-weight: 300; color: var(--muted); }
+
+        /* elevation profile */
+        .profile { position: relative; margin: 0; }
+        .profile svg { display: block; width: 100%; height: 104px; overflow: visible; cursor: crosshair; touch-action: none; }
+        .profile .area { fill: rgba(230, 230, 230, 0.1); }
+        .profile .ridge { fill: none; stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+        .profile .rule { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+        .profile .dot {
+            position: absolute;
+            width: 9px;
+            height: 9px;
+            margin: -4.5px 0 0 -4.5px;
+            border: 2px solid var(--bg);
+            border-radius: 50%;
+            background: var(--text);
+            pointer-events: none;
+        }
+
+        .profile-scale {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 6px;
+            font-size: 12.5px;
+            color: var(--muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .profile-scale .now { color: var(--text); }
+
+        /* a hike's photos: a grid of thumbnails (hiking.js marks where each was taken on the route);
+           clicking one opens it large, as on the travel map */
+        .thumbs { margin-top: 20px; }
+        .thumbs button.hot img { filter: none; }
+
+        /* lists of hikes */
+        .hike-list { display: flex; flex-direction: column; }
+
+        .hike-list button {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 14px;
+            padding: 8px 0;
+            border: 0;
+            border-top: 1px solid var(--line);
+            background: none;
+            color: var(--text);
+            font: inherit;
+            font-size: 14.5px;
+            line-height: 1.4;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .hike-list small { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+        /* the table of every hike: click a column heading to rank by it */
+        .hike-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+
+        /* The headings stay put while the rows scroll. They stick 24px higher than their own top, which is
+           the panel's top padding, and carry that much extra padding themselves: so the bar reaches the
+           very top of the panel and no row shows above it. The table's negative margin takes the extra
+           height back out of the layout while nothing is scrolled. */
+        .hike-table { margin-top: -18px; }
+
+        .hike-table th {
+            position: sticky;
+            top: -24px;
+            z-index: 1;
+            padding: 34px 0 8px 14px;
+            background: var(--bg);
+            box-shadow: 0 1px 0 var(--line);
+            font-weight: 300;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .hike-table th.name, .hike-table td.name { text-align: left; }
+        .hike-table th.rank, .hike-table td.rank { width: 24px; padding-left: 0; text-align: left; font-size: 12.5px; color: var(--muted); }
+        .hike-table th button { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+        .hike-table th[aria-sort] button { color: var(--text); }
+        .hike-table td { padding: 8px 0 8px 14px; border-top: 1px solid var(--line); vertical-align: baseline; }
+        .hike-table td.num { text-align: right; white-space: nowrap; color: var(--muted); }
+        .hike-table td.num.on { color: var(--text); }
+        .hike-table td.name button { padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+        .hike-table td.name small { display: block; font-size: 12.5px; color: var(--muted); }
+        .hike-table tbody tr { cursor: pointer; }
+
+        /* the footer when it is short of room: the year chips take a row of their own (hiking.js adds .stacked) */
+        .map-foot.stacked { grid-template-columns: 1fr auto; }
+        .map-foot.stacked .years { grid-column: 1 / -1; grid-row: 1; overflow-x: auto; pointer-events: auto; scrollbar-width: none; }
+
+        /* the spot on the open hike that the elevation profile points at (a Mapbox marker) */
+        .hike-cursor {
+            width: 12px;
+            height: 12px;
+            border: 2.5px solid #fff;
+            border-radius: 50%;
+            background: #29292f;
+            pointer-events: none !important;   /* Mapbox sets this inline on its markers; the dot must never take a click */
+        }
+
+        /* Where a photo of the open hike was taken (a Mapbox marker): the photo itself, small and round,
+           with a count where several were taken in the same place. Clicking it opens the photo. */
+        .photo-spot { width: 30px; height: 30px; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
+
+        .photo-spot > span {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            background: #29292f center / cover;
+            box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+            transition: transform 0.15s;
+        }
+
+        .photo-spot > b {
+            position: absolute;
+            top: -6px;
+            right: -7px;
+            min-width: 16px;
+            height: 16px;
+            padding: 0 4px;
+            border: 1px solid #fff;
+            border-radius: 8px;
+            background: #29292f;
+            color: #fff;
+            font-size: 10px;
+            font-weight: 500;
+            line-height: 14px;
+            text-align: center;
+        }
+
+        .photo-spot.hot { z-index: 2; }
+        .photo-spot.hot > span { transform: scale(1.15); }
+
+        /* a wider target than the picture itself, for a pointer as much as for a finger */
+        .photo-spot::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+
+        /* zoomed out, the spots are taken away (hiking.js adds .spots-gone to the map) */
+        .spots-gone .photo-spot { visibility: hidden; }
+
+        /* the card a hovered spot shows: its photos (a photo on its own is shown larger than several side by side) */
+        .spot-popup .mapboxgl-popup-content { padding: 5px; }
+
+        .spot-peek { display: flex; gap: 4px; }
+        .spot-peek span { position: relative; width: 132px; height: 132px; border-radius: 2px; overflow: hidden; background: var(--tile); }
+        .spot-peek span:only-child { width: 190px; height: 190px; }
+        .spot-peek img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .spot-peek b { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(41, 41, 47, 0.62); font-size: 14px; font-weight: 400; }
+
+        .map_label2 { font-size: 13.5px; font-weight: 400; }
+
+        /* Hover styles only where the pointer can hover: after a tap on a phone nothing stays lit. */
+        @media (hover: hover) {
+            .stats button:hover { text-decoration-style: solid; text-decoration-color: var(--muted); }
+            .hike-table th button:hover { color: var(--text); }
+            .textlink:disabled:hover { color: var(--muted); }
+            .hike-list button:hover span:first-child { color: var(--muted); }
+            .hike-table tbody tr:hover td.name button { color: var(--muted); }
+            .photo-spot:hover { z-index: 2; }
+            .photo-spot:hover > span { transform: scale(1.15); }
+        }
+
+        @media (max-width: 700px) {
+            .map-foot { grid-template-columns: 1fr auto; }
+            .years { grid-column: 1 / -1; grid-row: 1; overflow-x: auto; }
+            .years { pointer-events: auto; scrollbar-width: none; }
+            /* a hike's photos start below the fold: the bottom sheet stops just into their first row
+               (hiking.js measures where and sets --fold), so the map keeps the room */
+            .panel { max-height: min(60dvh, var(--fold, 60dvh)); }
+            /* the table is wider than a phone: it scrolls sideways */
+            .table-wrap { overflow-x: auto; }
+            .hike-table { min-width: 560px; }
+            .hike-table { margin-top: 0; }
+            .hike-table th { position: static; padding-top: 10px; }
+            .figures { grid-template-columns: repeat(4, auto); gap: 10px 18px; justify-content: start; }
+            .figures dd { font-size: 17px; }
+            .profile svg { height: 84px; }
+            .controls #tilt { width: auto; padding: 0 10px; }
+        }
+    </style>
+</head>
+<body class="map-page">
+    <header class="site-header">
+        <a class="wordmark" href="index.html">Andrew<br>Ding.</a>
+        <nav class="site-nav" aria-label="Site">
+            <a href="maps.html">maps</a>
+            <a href="aboutme.html">about me</a>
+            <a href="experience.html">experience</a>
+            <a href="achievements.html">achievements</a>
+            <a class="gap" href="photo.html">photo</a>
+            <a href="travel.html">travel</a>
+            <a href="hiking.html" aria-current="page">hiking</a>
+            <a href="pdfs/resume.pdf">resume</a>
+        </nav>
+        <div class="icons">
+            <a href="mailto:anding@student.ethz.ch" aria-label="Email">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.3 6.2A2 2 0 0 1 4 5h16a2 2 0 0 1 1.7 1.2L12 13 2.3 6.2z"/><path d="M2 8.4V17a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8.4l-9.4 6.6a1 1 0 0 1-1.2 0L2 8.4z"/></svg>
+            </a>
+            <a href="https://www.linkedin.com/in/andrewcding/" target="_blank" rel="noopener" aria-label="LinkedIn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+            </a>
+        </div>
+    </header>
+
+    <div id="map"></div>
+
+    <aside class="panel" id="panel" aria-label="Details">
+        <button class="panel-close" id="panel-close" aria-label="Close">×</button>
+        <div id="panel-body"></div>
+    </aside>
+
+    <dialog class="viewer" id="viewer" aria-label="Photo">
+        <button class="panel-close" id="viewer-close" aria-label="Close">×</button>
+        <button class="viewer-step" id="viewer-prev" aria-label="Previous photo">‹</button>
+        <figure>
+            <img id="viewer-img" alt="">
+            <figcaption><b id="viewer-title"></b><span id="viewer-date"></span><p id="viewer-caption"></p></figcaption>
+        </figure>
+        <button class="viewer-step" id="viewer-next" aria-label="Next photo">›</button>
+    </dialog>
+
+    <div class="map-foot">
+        <p class="stats" id="stats"></p>
+        <div class="years" id="years" role="group" aria-label="Show hikes from"></div>
+        <div class="controls">
+            <button id="tilt" aria-label="Tilt the map to see the terrain in 3D" aria-pressed="false" title="3D terrain (or drag with the right mouse button)">3D</button>
+            <button id="zoom-out" aria-label="Zoom out">−</button>
+            <button id="zoom-in" aria-label="Zoom in">+</button>
+            <button id="spin" aria-label="Spin the globe" aria-pressed="false">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path id="spin-icon" d="M4 2.5v11l9-5.5z"/></svg>
+            </button>
+        </div>
+    </div>
+</body>
+</html>

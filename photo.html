@@ -1,746 +1,457 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    
-    
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>Andrew Ding</title>
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Photo · Andrew Ding</title>
+    <meta name="description" content="Travel photographs by Andrew Ding.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2329292f'/%3E%3Ctext x='16' y='22' font-family='Inter,Arial,sans-serif' font-size='17' fill='%23e6e6e6' text-anchor='middle'%3EA.%3C/text%3E%3C/svg%3E">
+
     <link rel="preconnect" href="https://rsms.me/">
     <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
-    
-    <!-- Font Awesome-->
-    <script src="https://kit.fontawesome.com/baa8a15a0c.js" crossorigin="anonymous"></script>
-    
+    <link rel="stylesheet" href="site.css">
     <style>
-        
-        :root { font-family: 'Inter', sans-serif; }
-        @supports (font-variation-settings: light) {
-            :root { font-family: 'Inter var', sans-serif; }
+        /* The album is one grid of thumbnails. Opening a photo keeps only its row of the grid and puts the
+           photo above it; the arrows beside the row step through the rows, the middle button brings the
+           whole grid back. Photos and captions come from jsons/photos.js. */
+
+        main.album {
+            --gap: 20px;
+            --cols: 6;
+            --rail: 50px;
+            max-width: none;
+            padding: clamp(28px, 7vh, 84px) var(--pad) 32px;
+            font-weight: 400;
+            line-height: 1.25;
+            animation: album-in 0.7s ease both;
         }
-        
-        body {
-            background-color: #29292f;
-            color: #e6e6e6;
-        }
-        
-        .link { color: #e6e6e6; 
-            text-decoration:none;
-        } 
-        
-        .link:hover { color: #949794; 
-        }
-        
-        .alt_link { color: #949794;
-            text-decoration:none;
-        } 
-        
-        .alt_link:hover { color: #e6e6e6;
-        } 
-        
-        .alt_text { color: #949794;
-            font-size: 15px; 
-        } 
-        
-        .text_up p {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            
-            /* Apply animation to this element */	
-            animation: text_up 1s ease-out; 
-        }
-        
-        
-        .text_down p {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            
-            /* Apply animation to this element */	
-            animation: text_down 1s ease-out; 
-        }
-        
-        .text_down i {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            
-            /* Apply animation to this element */	
-            animation: text_down 1s ease-out; 
-        }
-        
-        
-        .more_btn { color: #949794; 
-            text-decoration:none;
-            cursor: pointer;
-        } 
-        
-        .more_btn:hover { color: #e6e6e6; 
-        }
-        
-        .top_button {
-            background-color: transparent;
-            color: #949794;
-            cursor: pointer;
-            font-family: 'Inter';
-            font-style: normal;
-            font-weight: 300;
-            font-size: 20px;
-            line-height: 24px;
-            border: none;
-            outline: none;
-        }
-        
-        .top_button:hover {
-            color: #e6e6e6;
-        }
-        
-        /* Move it (define the animation) */
-        @keyframes text_up {
-            0%   { 
-                transform: translateY(50%); 		
-            }
-            100% { 
-                transform: translateY(0%); 
-            }
-        }
-        
-        /* Move it (define the animation) */
-        @keyframes text_up_button {
-            0%   { 
-                transform: translateY(100%); 		
-            }
-            100% { 
-                transform: translateY(0%); 
-            }
-        }
-        
-        /* Move it (define the animation) */
-        @keyframes text_down {
-            0%   { 
-                transform: translateY(-100%); 		
-            }
-            100% { 
-                transform: translateY(0%); 
-            }
-        }
-        
-        .fade-in-text { animation: fadeIn 1.4s; }
-        
-        @keyframes fadeIn {
-            0% { opacity: 0.00; }
-            20% { opacity: 0.02; }
-            100% { opacity: 1; }
-        }
-        
-        section {
-            min-width: 350px;
-            margin: 0 auto; /* center the body horizontally */
-            top: 12%;
-            position: absolute;
-            left: 50%;
-            margin-left: -50%;
-            width: 100%;
-            background: #29292f;
-            padding: 50px 0;
-            animation: fadeIn 1.4s; 
-        }
-        .container {
-            max-width: 1045px;
+        @keyframes album-in { from { opacity: 0; } }
+
+        /* as wide as the old page, but never so wide that the photo and its row run off a short screen */
+        .album-inner {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) var(--rail);
+            row-gap: var(--gap);
+            width: min(100%, 1045px, max(600px, calc((93vh - 90px) * 1.5)));
             margin: 0 auto;
-            padding: 0 20px;
         }
-        .carousel {
-            display: block;
-            text-align: left;
-            position: relative;
-            margin-bottom: 22px;
-        }
-        .carousel > input {
-            clip: rect(1px, 1px, 1px, 1px);
-            clip-path: inset(50%);
-            height: 1px;
-            width: 1px;
-            margin: -1px;
-            overflow: hidden;
-            padding: 0;
-            position: absolute;
-        }
-        
-        .carousel__slides {
-            position: relative;
-            z-index: 1;
-            padding: 0;
+
+        [data-mode="grid"] .view,
+        [data-mode="grid"] .rail { display: none; }
+
+
+        /* ---------- thumbnails: the grid, and in photo mode one row of it ---------- */
+
+        .strip { grid-column: 1; position: relative; }
+
+        .thumbs {
+            display: grid;
+            grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+            gap: var(--gap);
             margin: 0;
-            overflow: hidden;
-            white-space: nowrap;
-            box-sizing: border-box;
-            display: flex;
-        }
-        .carousel__slide {
-            position: relative;
-            display: block;
-            flex: 1 0 100%;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            transition: all 300ms ease-out;
-            box-sizing: border-box;
-            white-space: normal;
-        }
-        .carousel__slide figure {
-            display: flex;
-            margin: 0;
-        }
-        .carousel__slide div {
-            position: relative;
-            width: 100%;
-        }
-        .carousel__slide div:before {
-            display: block;
-            content: "";
-            width: 100%;
-            padding-top: 66.6666666667%;
-        }
-        .carousel__slide div > img {
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            width: 100%;
-            height: 100%;
-        }
-        .carousel__slide img {
-            display: block;
-            flex: 1 1 auto;
-            object-fit: cover;
-        }
-        .carousel__slide figcaption {
-            align-self: flex-end;
-            padding: 20px 20px 0 20px;
-            flex: 0 0 auto;
-            width: 25%;
-            min-width: 150px;
-            color: #e6e6e6;
-        }
-        .carousel__slide .credit {
-            margin-top: 1rem;
-            color: #949794;
-            display: block;
-        }
-        .carousel__slide.scrollable {
-            overflow-y: scroll;
-        }
-        .carousel__thumbnails {
-            width: calc(100% - 30px);
+            padding: 0;
             list-style: none;
+        }
+
+        .thumbs button {
+            display: block;
+            width: 100%;
+            aspect-ratio: 1;
             padding: 0;
-            margin: 0;
-            display: flex;
-            margin: 0 -10px;
-        }
-        .carousel__slides + .carousel__thumbnails {
-            margin-top: 20px;
-        }
-        .carousel__thumbnails li {
-            flex: 1 1 auto;
-            margin: 0 10px;
-            transition: all 300ms ease-in-out;
-        }
-        .carousel__thumbnails label {
-            display: block;
-            position: relative;
-        }
-        .carousel__thumbnails label:before {
-            display: block;
-            content: "";
-            width: 100%;
-            padding-top: 100%;
-        }
-        .carousel__thumbnails label > img {
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            width: 100%;
-            height: 100%;
-        }
-        .carousel__thumbnails label:hover, .carousel__thumbnails label:focus {
+            border: 0;
+            background: var(--tile);
             cursor: pointer;
+            transition: box-shadow 0.3s ease-in-out;
         }
-        .carousel__thumbnails label:hover img, .carousel__thumbnails label:focus img {
-            box-shadow: 0px 0px 0px 2px #949794;
-            transition: all 300ms ease-in-out;
-        }
-        .carousel__thumbnails img {
+        .thumbs button:focus-visible { outline-offset: 1px; border-radius: 0; }
+
+        .thumbs img {
             display: block;
             width: 100%;
             height: 100%;
             object-fit: cover;
+            opacity: 0;
+            transition: opacity 0.5s;
         }
-        
-        .carousel__thumbnails label.active img {
-            box-shadow: 0px 0px 0px 2px #e6e6e6;
-        }
+        .thumbs img.in { opacity: 1; }
 
-        .desktop_view{
-            display:block
-        }
-        .mobile_view{
-            display:none;
-            float:center;
-            position:relative;
-            left:33px;
-            width: 95%
-        }
+        .thumbs button[aria-current="true"],
+        .thumbs button.picked { box-shadow: 0 0 0 2px var(--text); }
 
-        .up_button{
+        /* The row is a window onto the grid: an empty square in the first column gives it the height of
+           one thumbnail, and the grid slides behind it. The 3px around it is room for the white frame. */
+        [data-mode="photo"] .strip {
+            display: grid;
+            grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+            gap: var(--gap);
+            margin: -3px;
+            padding: 3px;
+            overflow: hidden;
+        }
+        [data-mode="photo"] .strip::before { content: ''; aspect-ratio: 1; }
+        [data-mode="photo"] .thumbs {
             position: absolute;
-            left: 0px;
-            bottom: 0px;
-            font-weight: 200;
-            font-size: 20px;
+            inset: 3px 3px auto;
+            transform: translateY(calc(var(--row, 0) * -1 * (100% + var(--gap)) / var(--rows, 1)));
+        }
+        /* a jump to a row further away: a copy of the row being left slides out as the new one slides in,
+           so the rows in between never show */
+        [data-mode="photo"] .thumbs.leaving {
+            z-index: 1;
+            transform: none;
+            background: var(--bg);
+            box-shadow: 0 0 0 3px var(--bg);
+            pointer-events: none;
         }
 
-        .down_button{
-            position: absolute;
-        left: 0px;
-        bottom: -140px;
-        font-weight: 200;
-        font-size: 20px;
+
+        /* ---------- the open photo ---------- */
+
+        .view {
+            grid-column: 1;
+            display: grid;
+            grid-template-columns: 3fr minmax(150px, 1fr);
+            margin: 0;
         }
 
-        .open_grid_button{
-            position: absolute;
-            left: 3px;
-            bottom: -70px;
-            font-weight: 200;
-            font-size: 25px;
-        }
-
-        .side_open {
-            width: 30px;
+        .stage {
+            --pane-gap: 20px;
             position: relative;
-            left: 95%;
-            bottom: 150px;
-        } 
-        
-        /* use for debug */
-        /* * {
-            outline: 1px solid black;
-        } */
-
-        @media only screen and (max-width: 767px) {
-
-            .carousel__slide div {
-                width: 100%;
-            }
-            .desktop_view{
-                display:none
-            }
-            .mobile_view{
-                display:block
-            }
-            .long_desc {
-                font-size: 12px;
-            }
+            aspect-ratio: 3 / 2;
+            overflow: hidden;
+            background: var(--tile);
+            cursor: zoom-in;
+            touch-action: pan-y;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
         }
 
-        @media only screen and (max-width: 420px) {
-            .side_open {
-            left: 87%;
-        } 
+        /* every photo has its place on one long strip; the strip moves, and only the photo on show and
+           its two neighbours are actually there */
+        .track {
+            position: absolute;
+            inset: 0;
+            /* always its own layer: the neighbours are drawn before they are needed, not as they slide in */
+            will-change: transform;
+            /* from a click or a key it eases away from rest; let go after a drag it carries on and settles */
+            transition: transform var(--slide-time, 0.5s) cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .track.flung { transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
+        .track.dragging { transition: none; }
 
-        .up_button{
+        .pane { position: absolute; inset: 0; overflow: hidden; }
+        /* named only for the length of a view transition (photo.js puts .vt on the page) */
+        .vt .pane.cur { view-transition-name: photo; }
+        .pane.ghost { z-index: 1; pointer-events: none; }
+        .pane.light .ph { filter: none; transform: none; }
+
+        .pane img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+        }
+        /* the thumbnail, blurred, holds the place until the photo has loaded */
+        .pane .ph { filter: blur(14px); transform: scale(1.08); }
+        .pane .full { opacity: 0; transition: opacity 0.35s; }
+        .pane.ready .full { opacity: 1; }
+        .pane.ready .ph { visibility: hidden; transition: visibility 0s 0.35s; }
+        .pane.cached .full, .pane.cached .ph { transition: none; }
+
+        .captions {
+            display: grid;
+            align-items: end;
+            min-width: 0;
+            padding-left: 20px;
+        }
+        /* all the captions share one cell, so the layout is as tall as the longest and never jumps */
+        .cap {
+            grid-area: 1 / 1;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.2s, visibility 0s 0.2s;
+        }
+        .cap.on { opacity: 1; visibility: visible; transition: opacity 0.35s 0.1s; }
+        .cap .credit { display: block; margin-top: 1rem; color: var(--muted); }
+
+        .stage button {
+            position: absolute;
+            z-index: 2;
+            padding: 0;
+            border: 0;
+            background: none;
+            color: #fff;
+            font: inherit;
+            line-height: 1;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s, color 0.15s;
+            filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.75));
+        }
+        /* a soft shadow behind each, so they show on a pale photo too */
+        .stage button { background: radial-gradient(closest-side, rgba(0, 0, 0, 0.3), transparent); }
+        .stage button:focus-visible { opacity: 1; }
+        .stage button:disabled { visibility: hidden; }
+
+        .step { top: 50%; width: 48px; height: 72px; margin-top: -36px; }
+        .step svg { stroke-width: 2; }
+        .step.prev { left: 2px; }
+        .step.next { right: 2px; }
+
+        .zoom-in { top: 8px; right: 8px; width: 40px; height: 40px; }
+        .stage svg, .rail svg { display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+        .zoom-out, .zoom-count { display: none; }
+
+
+        /* ---------- the buttons beside the row ---------- */
+
+        /* The three sit on one axis, a thumbnail gap away from the row: the tip of the up arrow level with
+           the top of the thumbnails, the tip of the down arrow with the bottom, the grid button half way.
+           Each is a 34px button around a 14 x 16 drawing, hence the 9px pulled back at both ends. */
+        .rail {
+            grid-column: 2;
             position: relative;
-            left: 0px;
-            bottom: -40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding-left: 10px;
+        }
+
+        .rail button {
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border: 0;
+            background: none;
+            color: var(--muted);
+            cursor: pointer;
+            transition: color 0.15s;
+        }
+        .rail button:disabled { opacity: 0.3; cursor: default; }
+        .rail svg { stroke-width: 1.2; }
+        #row-up { margin-top: -9px; }
+        #row-down { margin-bottom: -9px; }
+
+        .rail .count {
+            position: absolute;
+            top: calc(100% + 12px);
+            left: 10px;
+            width: 34px;
+            font-size: 14px;
+            line-height: 1;
+            text-align: center;
+            white-space: nowrap;
+            color: var(--muted);
+        }
+
+
+        /* ---------- the whole photo, uncropped, over the page ---------- */
+
+        body.zoomed { overflow: hidden; }
+
+        .zoomed .stage {
+            --pane-gap: 0px;
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            aspect-ratio: auto;
+            background: #212126;
+            cursor: zoom-out;
+            touch-action: none;
+        }
+        /* here each picture is a box of exactly the photo's shape, centred in the space above the caption */
+        .zoomed .pane { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 56px 68px 132px; }
+        .zoomed .pane img {
+            position: static;
+            grid-area: 1 / 1;
+            width: auto;
+            height: auto;
+            max-width: 100%;
+            max-height: 100%;
+        }
+        .zoomed .pane .ph { height: 100%; aspect-ratio: 1; transform: none; }
+        .vt .zoomed .pane.cur { view-transition-name: none; }
+        .vt .zoomed .pane.cur.ready .full { view-transition-name: photo; }
+
+        .zoomed .captions {
+            position: fixed;
+            z-index: 31;
+            inset: auto 0 0;
+            height: 132px;
+            padding: 0 76px 12px;
+            align-items: center;
+            justify-items: center;
             font-size: 15px;
+            line-height: 1.4;
+            text-align: center;
+            pointer-events: none;
+        }
+        .zoomed .cap { max-width: 640px; }
+        .zoomed .cap .credit { margin-top: 5px; font-size: 13.5px; }
+
+        .zoomed .stage button { opacity: 1; color: var(--muted); filter: none; background: none; }
+        .zoomed .step.prev { left: calc(var(--pad) - 14px); }
+        .zoomed .step.next { right: calc(var(--pad) - 14px); }
+        .zoomed .zoom-in { display: none; }
+        .zoomed .zoom-out {
+            display: block;
+            top: 14px;
+            right: calc(var(--pad) - 8px);
+            width: 40px;
+            height: 40px;
+            font-size: 28px;
+            font-weight: 200;
+        }
+        .zoomed .zoom-count {
+            display: block;
+            position: absolute;
+            top: 25px;
+            left: var(--pad);
+            font-size: 14px;
+            color: var(--muted);
         }
 
-        .open_grid_button{
-            position: relative;
-            left: 2px;
-            bottom: -48px;
 
-            font-size: 20px;
+        /* ---------- pointer and touch ---------- */
 
+        @media (hover: hover) {
+            .thumbs button:not([aria-current="true"], .picked):hover { box-shadow: 0 0 0 2px var(--muted); }
+            .stage:hover button { opacity: 0.9; }
+            .stage button:hover { opacity: 1; }
+            .rail button:not(:disabled):hover,
+            .zoomed .stage button:hover { color: var(--text); }
+        }
+        /* fingers swipe, so the arrows stay out of the photo; the corner button stays as the hint */
+        @media (hover: none) {
+            .stage .zoom-in { opacity: 0.85; }
         }
 
-        .down_button{
-            position: relative;
-        left: 0px;
-        bottom: -54px;
-        font-size: 15px;
+
+        /* ---------- phones: three across, caption under the photo, buttons under the row ---------- */
+
+        @media (max-width: 767px) {
+            main.album { --gap: 12px; --cols: 3; padding-top: 26px; }
+            .album-inner { grid-template-columns: minmax(0, 1fr); width: 100%; }
+            .view { grid-template-columns: minmax(0, 1fr); }
+
+            .captions { align-items: start; padding: 12px 0 0; font-size: 15px; line-height: 1.35; }
+            .cap.long { font-size: 13px; }
+            .cap .credit { margin-top: 0.55rem; }
+
+            .rail {
+                grid-column: 1;
+                flex-direction: row;
+                justify-content: flex-end;
+                align-items: center;
+                margin: -4px -15px 0;
+                padding: 0;
+            }
+            .rail button { width: 44px; height: 44px; }
+            #row-up, #row-down { margin: 0; }
+            .rail .to-grid { order: -1; margin-right: auto; }
+            .rail .count { position: static; order: -1; width: auto; margin-right: 3px; }
+
+            .zoomed .pane { padding: 58px 0 176px; }
+            .zoomed .captions { height: 176px; padding: 0 50px 10px; }
+            .zoomed .cap.long { font-size: 13.5px; }
+            .zoomed .step { top: auto; bottom: 60px; margin: 0; height: 56px; }
+            .zoomed .step.prev { left: 2px; }
+            .zoomed .step.next { right: 2px; }
         }
+
+
+        /* ---------- motion ---------- */
+
+        /* set while the page is rearranged in one go, so nothing slides to its new place */
+        .album.still .track { transition: none; }
+
+        /* grid <-> photo and photo <-> whole photo: the picture grows from where it was */
+        ::view-transition-group(photo) { animation-duration: 0.4s; animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
+        ::view-transition-old(photo),
+        ::view-transition-new(photo) { height: 100%; object-fit: cover; overflow: clip; }
+        /* to the whole photo and back, only the uncropped picture is drawn: the frame around it opens up
+           or closes in, and the picture itself never changes size */
+        .zooming-in::view-transition-old(photo),
+        .zooming-out::view-transition-new(photo) { display: none; }
+        .zooming-in::view-transition-new(photo),
+        .zooming-out::view-transition-old(photo) { animation: none; }
+        ::view-transition-old(root),
+        ::view-transition-new(root) { animation-duration: 0.3s; }
+
+        @media (prefers-reduced-motion: reduce) {
+            main.album { animation: none; }
+            .track, .cap, .cap.on, .pane .full, .thumbs img { transition: none; }
         }
-        
-        /* Scrollbar styling for the entire page */
-        html, body {
-            scrollbar-width: thin; /* For Firefox */
-            scrollbar-color: #555 #222; /* Thumb color and track color */
-        }        
-        
     </style>
-    
 </head>
 <body>
-    <main>
-        <section>
-            <div class="container">
-                <div class="carousel">
-                    <ul class="carousel__slides" id="main_slide" style = 'display: none;'>
-                    </ul>
-            <!-- Thumbnail rows are generated from jsons/photos.js -->
-            <div class = 'desktop_view' id="thumbs_desktop">
+    <header class="site-header">
+        <a class="wordmark" href="index.html">Andrew<br>Ding.</a>
+        <nav class="site-nav" aria-label="Site">
+            <a href="maps.html">maps</a>
+            <a href="aboutme.html">about me</a>
+            <a href="experience.html">experience</a>
+            <a href="achievements.html">achievements</a>
+            <a class="gap" href="photo.html" aria-current="page">photo</a>
+            <a href="travel.html">travel</a>
+            <a href="hiking.html">hiking</a>
+            <a href="pdfs/resume.pdf">resume</a>
+        </nav>
+        <div class="icons">
+            <a href="mailto:anding@student.ethz.ch" aria-label="Email">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.3 6.2A2 2 0 0 1 4 5h16a2 2 0 0 1 1.7 1.2L12 13 2.3 6.2z"/><path d="M2 8.4V17a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8.4l-9.4 6.6a1 1 0 0 1-1.2 0L2 8.4z"/></svg>
+            </a>
+            <a href="https://www.linkedin.com/in/andrewcding/" target="_blank" rel="noopener" aria-label="LinkedIn">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+            </a>
+        </div>
+    </header>
+
+    <main class="album" id="album" data-mode="grid">
+        <div class="album-inner">
+            <figure class="view">
+                <div class="stage" id="stage">
+                    <div class="track" id="track"></div>
+                    <button class="step prev" id="prev" type="button" aria-label="Previous photo">
+                        <svg width="14" height="26" viewBox="0 0 14 26" aria-hidden="true"><path d="M11 3 3 13l8 10"/></svg>
+                    </button>
+                    <button class="step next" id="next" type="button" aria-label="Next photo">
+                        <svg width="14" height="26" viewBox="0 0 14 26" aria-hidden="true"><path d="M3 3l8 10-8 10"/></svg>
+                    </button>
+                    <button class="zoom-in" id="zoom-in" type="button" aria-label="Show the whole photo">
+                        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 2h5v5M16 2l-5.5 5.5M7 16H2v-5M2 16l5.5-5.5"/></svg>
+                    </button>
+                    <button class="zoom-out" id="zoom-out" type="button" aria-label="Close">×</button>
+                    <span class="zoom-count" id="zoom-count"></span>
+                </div>
+                <figcaption class="captions" id="captions"></figcaption>
+            </figure>
+
+            <div class="strip">
+                <ul class="thumbs" id="thumbs"></ul>
             </div>
-        <div class = 'mobile_view' id="thumbs_mobile">
+
+            <div class="rail">
+                <button id="row-up" type="button" aria-label="Row above">
+                    <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M7 15V1M1.5 6.5 7 1l5.5 5.5"/></svg>
+                </button>
+                <button class="to-grid" id="to-grid" type="button" aria-label="All photos">
+                    <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M1.5 4h11M1.5 8h11M1.5 12h11"/></svg>
+                </button>
+                <button id="row-down" type="button" aria-label="Row below">
+                    <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path d="M7 1v14M1.5 9.5 7 15l5.5-5.5"/></svg>
+                </button>
+                <span class="count" aria-label="Row"><span id="row-now"></span>/<span id="row-total"></span></span>
             </div>
         </div>
+    </main>
 
-        <div id="row_buttons" style='display: none; margin-right: 50px;'>
-            <div style='font-size: 14px; color: #949794; float: right; margin-left: 0px; margin-top: -15px;'>
-              <span id='active_row'></span>/<span id="total_rows"></span>
-            </div>
-          </div>
-        
-        
-        <div class = 'side_open' style='display: none' id="up_down_nav">
-            <button class = 'top_button up_button'
-            onclick="row_up();">
-            ↑ </button>
-            
-            <button class = 'top_button open_grid_button'
-            onclick="open_grid();"><i class="fa-solid fa-bars fa-2xs"></i>
-        </button>
-        
-        <button class='top_button down_button'
-        onclick="row_down();">
-        ↓
-    </button>
-</div>
-</div>   
-</section>
-
-
-<div>
-    <a href="./" class="link">
-        <div class ='text_down fade-in-text'>
-            <p style="position: absolute;
-            width: 186px;
-            height: 76px;
-            left: 38px;
-            top: 5px;
-            
-            font-family: 'Inter';
-            font-style: normal;
-            font-weight: 300;
-            font-size: 20px;
-            line-height: 24px;">
-            Andrew<br>Ding.
-        </p>
-    </div>
-</a>
-
-<div class ='text_down fade-in-text'>
-    <a class="link" href="https://www.linkedin.com/in/andrewcding/" target="_blank"><i class="fa-brands fa-linkedin fa-lg"  
-        style="position: absolute;
-        width: 15px;
-        height: 15px;
-        right: 50px;
-        top: 40px;"></i></a>
-        
-        <a class="link" href="mailto:anding@student.ethz.ch"><i class="fa-solid fa-envelope fa-lg"  
-            style="position: absolute;
-            width: 15px;
-            height: 15px;
-            right: 90px;
-            top: 40px;"></i></a>
-        </div>
-    </div>
-    
-</main>
-<script src="./jsons/photos.js"></script>
-<script>
-    // Build the carousel slides and thumbnail grids from window.PHOTOS.
-    (function renderAlbum() {
-        var photos = window.PHOTOS;
-
-        document.getElementById('main_slide').innerHTML = photos.map(function (p) {
-            return '<li class="carousel__slide">' +
-                '<figure>' +
-                    '<div>' +
-                        '<img src="./imgs/photo/placeholder.jpg" data-src="./imgs/photo/' + p.img + '" alt="">' +
-                    '</div>' +
-                    '<figcaption' + (p.long ? ' class="long_desc"' : '') + '>' +
-                        p.caption +
-                        '<span class="credit">' + p.credit + '</span>' +
-                    '</figcaption>' +
-                '</figure>' +
-            '</li>';
-        }).join('');
-
-        function buildRows(containerId, suffix, perRow) {
-            var html = '';
-            for (var i = 0; i < photos.length; i += perRow) {
-                var row = '';
-                for (var j = i; j < Math.min(i + perRow, photos.length); j++) {
-                    var n = j + 1;
-                    row += '<li><label><img src="./imgs/photo/thumbnails/' + photos[j].thumb +
-                        '" alt="" onclick="goToSlide(' + n + '); setActiveThumbnail(' + n + ');"></label></li>';
-                }
-                html += '<ul class="carousel__thumbnails" id="row' + (i / perRow + 1) + suffix +
-                    '" style="margin-top: 20px;">' + row + '</ul>';
-            }
-            document.getElementById(containerId).innerHTML = html;
-        }
-        buildRows('thumbs_desktop', 'd', 6);
-        buildRows('thumbs_mobile', 'm', 3);
-    })();
-
-    // Row counts derived from the photo data (6 per row desktop, 3 per row mobile)
-    var TOT_D = Math.ceil(window.PHOTOS.length / 6);
-    var TOT_M = Math.ceil(window.PHOTOS.length / 3);
-</script>
-<script>
-    var currentSlide = 1;
-    var imageLoaded = 0;
-    var tot_row = TOT_D;
-    var device ='d';
-    document.getElementById('total_rows').innerHTML = tot_row
-    
-    if (window.innerWidth < 767) {
-        tot_row = TOT_M;
-        document.getElementById('total_rows').innerHTML = tot_row
-        device ='m';
-    } else {
-        tot_row = TOT_D;
-        document.getElementById('total_rows').innerHTML = tot_row
-        device ='d';
-    }
-    
-    window.addEventListener('resize', function() {
-        if (window.innerWidth < 767) {
-            cur_row = Math.ceil(currentSlide/3)
-            tot_row = TOT_M;
-            document.getElementById('total_rows').innerHTML = tot_row
-            device ='m';
-            row_num = cur_row
-            document.getElementById('active_row').innerHTML = row_num  
-            if (!grid){
-                for (let i = 1; i < TOT_M + 1; i++) {
-                    document.getElementById("row"+i+'m').style.display = "none";
-                }
-                document.getElementById("row"+row_num+'m').style.display = "flex";
-                document.getElementById("row"+row_num+'m').style.marginTop = '20px'; 
-            } else {
-                open_grid()
-            }
-        } else {
-            cur_row = Math.ceil(currentSlide/6)
-            tot_row = TOT_D;
-            document.getElementById('total_rows').innerHTML = tot_row
-            device ='d';
-            row_num = cur_row
-            document.getElementById('active_row').innerHTML = row_num  
-            if (!grid){
-                for (let i = 1; i < TOT_D + 1; i++) {
-                    document.getElementById("row"+i+'d').style.display = "none";
-                }
-                document.getElementById("row"+row_num+'d').style.display = "flex";
-                document.getElementById("row"+row_num+'d').style.marginTop = '20px'; 
-            } else {
-                open_grid()
-            }
-            
-        }
-    });
-
-
-    function goToSlide(index, disableAnimation) {
-
-        if (!imageLoaded) {
-            loadMainImages(index);
-        }
-        
-        
-        if (grid){
-            grid = false;
-            
-            for (let i = 1; i < tot_row + 1; i++) {
-                document.getElementById("row"+i+device).style.display = "none";
-            }
-            
-            if (window.innerWidth < 767) {
-                row_num = Math.ceil(index/3)
-            } else {
-                row_num = Math.ceil(index/6)  
-            }
-            
-            document.getElementById("row"+row_num+device).style.display = "flex";
-            document.getElementById("row"+row_num+device).style.marginTop = '20px'; 
-            cur_row = row_num;
-            document.getElementById('active_row').innerHTML = cur_row;
-            
-            document.getElementById("main_slide").style.display = "flex";
-            document.getElementById("row_buttons").style.display = "block";
-            document.getElementById("up_down_nav").style.display = "block";
-            disableAnimation = true;
-        }
-        const slideContainer = document.querySelector('.carousel__slides');
-        const slideWidth = document.querySelector('.carousel__slide').clientWidth;
-        const newMarginLeft = (index - 1) * -slideWidth;
-        const firstSlide = document.querySelector('.carousel__slide:first-of-type');
-        
-        if (disableAnimation) {
-            firstSlide.style.transition = 'none';
-        } else {
-            firstSlide.style.transition = 'margin-left 0.5s ease-in-out';
-        }
-        
-        firstSlide.style.marginLeft = `${newMarginLeft}px`;
-        currentSlide = index;
-    }
-    
-    function setActiveThumbnail(slideIndex) {
-
-        if (window.innerWidth < 767) {
-            buffer = window.PHOTOS.length
-            } else {
-             buffer = 0
-            }
-
-        const thumbnails = document.querySelectorAll('.carousel__thumbnails label');
-        const activeThumbnail = thumbnails[slideIndex - 1 + buffer];
-
-        for (let i = 0; i < thumbnails.length; i++) {
-            thumbnails[i].classList.remove('active');
-        }
-        activeThumbnail.classList.add('active');
-
-        currentSlide = slideIndex;
-    }
-
-    var grid = true;
-    
-    function row_down(){
-        
-        if (cur_row == tot_row){
-            return
-        }
-        
-        if (window.innerWidth < 767) {
-            slide_under = getCurrentSlideIndex() + 3
-            } else {
-                slide_under = getCurrentSlideIndex() + 6
-            }
-        
-        next_row = cur_row + 1
-        
-        document.getElementById("row"+cur_row+device).style.display = "none";
-        document.getElementById("row"+next_row+device).style.display = "flex";
-        document.getElementById("row"+next_row+device).style.marginTop = '20px';
-        goToSlide(slide_under, true);
-        cur_row = next_row;
-        document.getElementById('active_row').innerHTML = cur_row;
-        setActiveThumbnail(slide_under);
-        
-    }
-    
-    function row_up(){
-        
-        if (cur_row == 1){
-            return
-        } 
-        
-        if (window.innerWidth < 767) {
-            slide_up = getCurrentSlideIndex() - 3
-            } else {
-                slide_up = getCurrentSlideIndex() - 6
-            }
-        
-        prev_row = cur_row - 1
-        
-        document.getElementById("row"+cur_row+device).style.display = "none";
-        document.getElementById("row"+prev_row+device).style.display = "flex";
-        document.getElementById("row"+prev_row+device).style.marginTop = '20px';
-        
-        goToSlide(slide_up, true);
-        cur_row = prev_row;
-        document.getElementById('active_row').innerHTML = cur_row;
-        setActiveThumbnail(slide_up);
-    }
-    
-    function open_grid(){
-        grid = true;
-
-                    
-        if (window.innerWidth < 767) {
-            row_now =  Math.ceil(getCurrentSlideIndex()/3);
-            } else {
-                row_now =  Math.ceil(getCurrentSlideIndex()/6); 
-            }
-        
-        
-        
-        
-        
-        document.getElementById("main_slide").style.display = "none";
-        document.getElementById("row_buttons").style.display = "none";
-        document.getElementById("up_down_nav").style.display = "none";
-        
-        for (let i = 1; i < tot_row+1; i++) {
-            document.getElementById("row"+i+device).style.display = "flex";
-            document.getElementById("row"+i+device).style.marginTop = '20px';
-        }
-        // scroll back to where was before
-        const scrollRow = document.getElementById('row'+row_now+device);
-        scrollRow.scrollIntoView({block: 'center' });
-    }
-    
-    // Add event listener for window resize
-    window.addEventListener('resize', handleResize);
-    
-    function getCurrentSlideIndex() {
-        const slideWidth = document.querySelector('.carousel__slide').clientWidth;
-        const marginLeft = parseInt(window.getComputedStyle(document.querySelector('.carousel__slide:first-of-type')).marginLeft);
-        const currentIndex = Math.round(marginLeft / -slideWidth) + 1;
-        return currentIndex;
-    }
-    
-    function handleResize() {
-        if (!grid){
-            // Call goToSlide passing the current slide index
-            goToSlide(currentSlide, true);
-        }
-    }
-
-
-    function loadMainImages(index) {
-
-        imageLoaded = 1;
-
-        const carouselSlides = document.querySelectorAll('.carousel__slide img[data-src]');
-        
-        // Load clicked image
-        const clickedImage = carouselSlides[index-1];
-        clickedImage.src = clickedImage.dataset.src;
-        clickedImage.removeAttribute('data-src');
-        
-        // Load remaining images
-        carouselSlides.forEach((slide, slideIndex) => {
-            if (slideIndex !== index - 1) {
-                slide.src = slide.dataset.src;
-                slide.removeAttribute('data-src');
-            }
-        });
-    }
-
-</script>
+    <script src="jsons/photos.js"></script>
+    <script src="photo.js"></script>
 </body>
 </html>

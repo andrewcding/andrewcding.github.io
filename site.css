@@ -1,0 +1,558 @@
+/* One stylesheet for every page. Colours and type are the ones the current site uses. */
+
+:root {
+    --bg: #29292f;
+    --text: #e6e6e6;
+    --muted: #949794;
+    --line: rgba(230, 230, 230, 0.13);
+    --tile: #323239;
+    --pad: clamp(20px, 4vw, 38px);
+    font-family: 'Inter', sans-serif;
+}
+
+@supports (font-variation-settings: normal) {
+    :root { font-family: 'Inter var', sans-serif; }
+}
+
+* { box-sizing: border-box; }
+
+html {
+    scrollbar-width: thin;
+    scrollbar-color: #555 #222;
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 300;
+    line-height: 1.6;
+}
+
+a { color: inherit; text-decoration: none; }
+
+a:focus-visible,
+button:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 3px;
+    border-radius: 2px;
+}
+
+.alt { color: var(--muted); }
+
+
+/* ---------- header (same on every page) ---------- */
+
+.site-header {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "mark nav icons";
+    align-items: start;
+    column-gap: 28px;
+    padding: 26px var(--pad) 0;
+}
+
+.wordmark {
+    grid-area: mark;
+    font-size: 20px;
+    line-height: 24px;
+}
+
+.wordmark:hover { color: var(--muted); }
+
+.site-nav {
+    grid-area: nav;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px 24px;
+    padding-top: 2px;
+    font-size: 15px;
+}
+
+.site-nav a {
+    color: var(--muted);
+    transition: color 0.15s;
+}
+
+.site-nav a:hover,
+.site-nav a[aria-current="page"] { color: var(--text); }
+
+/* a dot separates the main pages from the extras (photo, travel, resume) */
+.site-nav .gap::before {
+    content: '·';
+    margin-right: 24px;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+.icons {
+    grid-area: icons;
+    display: flex;
+    gap: 16px;
+    padding-top: 3px;
+}
+
+.icons a:hover { color: var(--muted); }
+
+.icons svg {
+    display: block;
+    width: 21px;
+    height: 21px;
+    fill: currentColor;
+}
+
+@media (max-width: 860px) {
+    .site-header {
+        grid-template-columns: 1fr auto;
+        grid-template-areas: "mark icons" "nav nav";
+        row-gap: 20px;
+    }
+    .site-nav { justify-content: flex-start; gap: 6px 20px; }
+    /* the nav wraps onto two lines here, so the dot would land mid-wrap: drop it */
+    .site-nav .gap::before { content: none; }
+}
+
+
+/* ---------- page frame ---------- */
+
+main {
+    flex: 1;
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: clamp(44px, 9vh, 92px) var(--pad) 88px;
+}
+
+.page-title {
+    margin: 0 0 10px;
+    font-size: 32px;
+    font-weight: 300;
+    line-height: 39px;
+    min-height: 39px;
+}
+
+.lede {
+    max-width: 60ch;
+    margin: 0 0 34px;
+    color: var(--muted);
+}
+
+.section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    margin: 0 0 22px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.section-head h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.section-head a {
+    font-size: 15px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.section-head a:hover { color: var(--text); }
+
+.site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding: 0 var(--pad) 26px;
+    font-size: 13.5px;
+    color: var(--muted);
+}
+
+.site-footer a:hover { color: var(--text); }
+.site-footer span + span a + a { margin-left: 16px; }
+
+
+/* ---------- home ---------- */
+
+.hero {
+    max-width: 29em;
+    margin-bottom: clamp(48px, 9vh, 92px);
+    font-size: clamp(21px, 2.25vw, 28px);
+    font-weight: 400;
+    line-height: 1.36;
+}
+
+.hero p { margin: 0 0 0.85em; }
+.hero p:last-child { margin-bottom: 0; }
+
+.featured {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 30px 28px;
+}
+
+.featured .card:first-child { grid-row: span 2; }
+.featured .card:first-child .thumb { aspect-ratio: auto; flex: 1; min-height: 260px; }
+.featured .card:first-child h3 { font-size: 20px; }
+
+.paths {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 28px;
+    margin-top: clamp(56px, 9vh, 96px);
+}
+
+.path {
+    display: block;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.path h2 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    font-weight: 400;
+    line-height: 1.25;
+    transition: color 0.15s;
+}
+
+.path p {
+    margin: 0;
+    max-width: 34ch;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.path:hover h2 { color: var(--muted); }
+
+@media (max-width: 760px) {
+    .featured { grid-template-columns: 1fr; }
+    .featured .card:first-child .thumb { aspect-ratio: 16 / 10; min-height: 0; }
+    .paths { grid-template-columns: 1fr; gap: 22px; }
+}
+
+
+/* ---------- map cards (home + maps page) ---------- */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 40px 28px;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.card[hidden] { display: none; }
+
+.thumb {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--tile);
+}
+
+.thumb img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: brightness(0.9);
+    transition: transform 0.6s ease, filter 0.3s;
+}
+
+.card:hover .thumb img {
+    transform: scale(1.025);
+    filter: none;
+}
+
+/* a card with no screenshot yet gets a faint graticule */
+.thumb.empty {
+    display: grid;
+    place-items: center;
+    background-image:
+        linear-gradient(var(--line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 44px 44px;
+    background-position: center;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.card h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.35;
+}
+
+.card:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
+.card .meta {
+    margin: 3px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.card .blurb {
+    margin: 7px 0 0;
+    max-width: 52ch;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 30px;
+}
+
+.chip {
+    padding: 5px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+}
+
+.chip:hover { color: var(--text); border-color: var(--muted); }
+
+.chip[aria-pressed="true"] {
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--bg);
+    font-weight: 400;
+}
+
+
+/* ---------- experience + achievements lists ---------- */
+
+.list { margin-bottom: 64px; }
+.list:last-of-type { margin-bottom: 0; }
+
+.list > h2 {
+    margin: 0 0 14px;
+    font-size: 22px;
+    font-weight: 400;
+    scroll-margin-top: 24px;
+}
+
+.entry {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    column-gap: 32px;
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+}
+
+.entry .when {
+    margin: 0;
+    padding-top: 3px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.entry h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+/* a small logo after a heading, for the one or two entries that should catch the eye */
+.entry h3 .mark {
+    width: auto;
+    height: 1.25em;
+    margin-left: 0.3em;
+    vertical-align: -0.25em;
+}
+.entry h3 .mark.igeo { height: 1.12em; vertical-align: -0.2em; }
+/* lettering logos (MIT, ETH) sit at about the height of the heading's capitals */
+.entry h3 .mark.lettering { height: 0.78em; margin-left: 0.4em; vertical-align: -0.01em; }
+.entry h3 .mark.lettering.epfl { height: 0.66em; }
+.entry h3 .mark.lettering.eth { height: 0.74em; }   /* taller box: it includes the dots of the ü */
+/* university shields, a little smaller than the round marks */
+.entry h3 .mark.crest { height: 1.05em; vertical-align: -0.16em; }
+.entry h3 .mark.crest.row { vertical-align: -0.07em; }
+/* employer marks: a square symbol, a flag, and wordmarks with a swoosh or waves over the lettering */
+.entry h3 .mark.square { height: 0.86em; margin-left: 0.4em; vertical-align: -0.07em; }
+.entry h3 .mark.flag { height: 0.72em; margin-left: 0.4em; vertical-align: 0; }
+.entry h3 .mark.capone { height: 1.12em; margin-left: 0.35em; vertical-align: -0.26em; }
+.entry h3 .mark.ptbo { height: 1.2em; margin-left: 0.35em; vertical-align: -0.2em; }
+/* a logo standing in for the organisation's name in a heading; its alt text carries the name */
+.entry h3 .mark.named { margin-left: 0.1em; }
+.entry h3 .mark-link { text-decoration: none; transition: opacity 0.15s; }
+.entry h3 .mark-link:hover { opacity: 0.7; }
+
+.entry .body {
+    max-width: 70ch;
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+.entry .body p {
+    margin: 9px 0 0;
+    /* both edges of a description line up, so each one reads as a block */
+    text-align: justify;
+}
+
+.entry .body .role {
+    margin-top: 2px;
+    color: var(--muted);
+}
+
+.entry.compact { padding: 14px 0; }
+.entry.compact h3 { font-size: 16.5px; }
+.entry.compact .body p { margin-top: 4px; font-size: 14.5px; color: var(--muted); text-align: left; hyphens: manual; }
+
+.prose a,
+.entry .body a,
+.entry h3 a {
+    text-decoration: underline;
+    text-decoration-color: var(--muted);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+
+.prose a:hover,
+.entry .body a:hover { color: var(--muted); }
+
+/* a title that is itself the link (publications) only underlines on hover */
+.entry .body h3 a { text-decoration-color: transparent; transition: text-decoration-color 0.15s; }
+.entry .body h3 a:hover { text-decoration-color: var(--muted); }
+
+.jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+    margin: 0 0 44px;
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.jump a:hover { color: var(--text); }
+
+.entry .body .role { text-align: left; hyphens: manual; }
+
+/* a line with a little more behind it: hover, tap or tab to it and a note opens beside it (below it on a phone) */
+.more {
+    position: relative;
+    display: inline-block;
+    text-decoration: underline dotted var(--muted) 1px;
+    text-underline-offset: 4px;
+    cursor: help;
+}
+
+.more-text {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 14px);
+    z-index: 2;
+    transform: translateY(-50%);
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--tile);
+    color: var(--text);
+    font-size: 13.5px;
+    line-height: 1.5;
+    text-align: left;
+    white-space: nowrap;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.15s, visibility 0.15s;
+}
+
+.more:hover .more-text,
+.more:focus .more-text { visibility: visible; opacity: 1; }
+
+@media (max-width: 680px) {
+    .more-text { top: calc(100% + 6px); left: 0; transform: none; }
+}
+
+/* end of a long page: back to the top, in the same voice as the menu above */
+.to-top {
+    display: inline-block;
+    margin-top: 28px;
+    padding: 6px 0;
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.to-top:hover { color: var(--text); }
+
+@media (max-width: 680px) {
+    .entry { grid-template-columns: 1fr; row-gap: 4px; }
+    .entry .when { padding-top: 0; font-size: 13.5px; }
+    /* short lines: let long words break so justifying does not open wide gaps */
+    .entry .body p { hyphens: auto; }
+}
+
+
+/* ---------- about ---------- */
+
+.about {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 330px);
+    gap: clamp(32px, 7vw, 96px);
+    align-items: start;
+    margin-top: 26px;
+}
+
+.prose { max-width: 58ch; }
+.prose p { margin: 0 0 1.5em; }
+.prose p:last-child { margin-bottom: 0; }
+
+.about figure { margin: 0; }
+
+.about img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+}
+
+@media (max-width: 760px) {
+    .about { grid-template-columns: 1fr; }
+    .about figure { max-width: 300px; }
+}
+
+
+/* ---------- one short entrance, staggered with --i ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+    /* in-page links (achievements: involvement / publications / awards) glide instead of jumping */
+    html { scroll-behavior: smooth; }
+
+    .rise {
+        animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+        animation-delay: calc(var(--i, 0) * 70ms);
+    }
+    @keyframes rise {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: none; }
+    }
+}
