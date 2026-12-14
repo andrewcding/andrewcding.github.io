@@ -4,7 +4,7 @@
 //   lead:     optional squarer image for the big first card on the home page
 //   focus:    optional CSS object-position, for when the card crops the image
 //   mark:     optional small logo shown after the title
-//   newTab:   open in a new tab (full-screen apps and outside links)
+//   newTab:   open in a new tab (full-screen apps and outside links); adds the ↗ after the title
 //   pdf:      the link is a PDF (shown next to the year)
 //   (a ?v=2 or similar after a file name only forces browsers to drop their saved copy; bump it when a file is replaced)
 //   featured: 1, 2, 3 = position on the home page
@@ -49,7 +49,7 @@ const MAPS = [
     {
         title: 'ESRI ECCE App Challenge - Metro Booming',
         year: 2024, kind: 'web app', group: 'interactive',
-        href: 'https://metrobooming.vercel.app/', newTab: true, external: true,
+        href: 'https://metrobooming.vercel.app/', newTab: true,
         thumb: 'thumbs/metro-booming.jpg?v=8',
         blurb: 'Vancouver\'s housing shortage in 3D, and how re-zoning single-family lots could change it. 1st runner-up.',
     },
@@ -100,7 +100,7 @@ const MAPS = [
     // {
     //     title: 'City of Peterborough - Interactive Walking Tour Web App',
     //     year: 2020, kind: 'web app', group: 'interactive',
-    //     href: 'https://webmap.peterborough.ca/heritagewalkingtour/', newTab: true, external: true,
+    //     href: 'https://webmap.peterborough.ca/heritagewalkingtour/', newTab: true,
     //     thumb: null,
     //     blurb: 'Heritage walking tour built with ArcGIS Web AppBuilder and ArcGIS Online.',
     // },
@@ -122,7 +122,7 @@ const MAPS = [
     {
         title: 'Tableau Student Viz Contest - An Analysis of Global Flight Routes',
         year: 2019, kind: 'dashboard', group: 'interactive',
-        href: 'https://public.tableau.com/app/profile/andrew.ding/viz/AnAnalysisofGlobalFlightRoutes/Dashboard1', newTab: true, external: true,
+        href: 'https://public.tableau.com/app/profile/andrew.ding/viz/AnAnalysisofGlobalFlightRoutes/Dashboard1', newTab: true,
         thumb: 'thumbs/tableau-flight-routes.jpg',
         blurb: 'Interactive infographic of trends in international aviation routes.',
     },

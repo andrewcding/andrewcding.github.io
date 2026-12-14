@@ -27,7 +27,8 @@ function mapCard(map, index, lead = false) {
 
     const text = document.createElement('div');
     const title = document.createElement('h3');
-    title.textContent = map.title + (map.external ? ' ↗' : '');
+    const arrow = map.newTab ? '\u00a0↗' : '';   // opens in a new tab
+    title.textContent = map.title + arrow;
     if (map.mark) {
         // the logo stays on the same line as the last word
         const words = map.title.split(' ');
@@ -39,7 +40,7 @@ function mapCard(map, index, lead = false) {
         mark.src = map.mark;
         mark.alt = '';
         mark.height = 19;
-        end.append(mark);
+        end.append(mark, arrow);
         title.textContent = words.join(' ') + ' ';
         title.append(end);
     }
