@@ -296,6 +296,9 @@ function createMap(settings) {
         showViewed();
     }
 
+    // the browser keeps showing the old photo until a new one has loaded, so a closed viewer is emptied:
+    // otherwise the next photo opened starts with a flash of the last one
+    viewer.addEventListener('close', () => viewerImg.removeAttribute('src'));
     document.getElementById('viewer-close').addEventListener('click', () => viewer.close());
     document.getElementById('viewer-prev').addEventListener('click', () => stepViewer(-1));
     document.getElementById('viewer-next').addEventListener('click', () => stepViewer(1));
