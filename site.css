@@ -83,10 +83,17 @@ button:focus-visible {
 .site-nav a:hover,
 .site-nav a[aria-current="page"] { color: var(--text); }
 
-/* a dot separates the main pages from the extras (photo, travel, resume) */
+/* a dot separates the main pages from the extras (photo, travel, resume). It hangs outside the
+   link's own box, so clicking the dot does nothing */
+.site-nav .gap {
+    position: relative;
+    margin-left: calc(24px + 0.28em);
+}
+
 .site-nav .gap::before {
     content: '·';
-    margin-right: 24px;
+    position: absolute;
+    right: calc(100% + 24px);
     color: var(--muted);
     pointer-events: none;
 }
@@ -115,6 +122,7 @@ button:focus-visible {
     }
     .site-nav { justify-content: flex-start; gap: 6px 20px; }
     /* the nav wraps onto two lines here, so the dot would land mid-wrap: drop it */
+    .site-nav .gap { margin-left: 0; }
     .site-nav .gap::before { content: none; }
 }
 
