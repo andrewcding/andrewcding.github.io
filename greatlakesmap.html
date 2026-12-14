@@ -194,6 +194,8 @@
 			background-color: #29292f;
 			opacity: 1 !important;
 			padding: 10px;
+			box-sizing: border-box;
+			max-width: calc(100vw - 70px);   /* room for the ? button beside it, and no sideways scrolling */
 		}
 
         /* Scrollbar styling for the entire page */
@@ -290,8 +292,6 @@
 			$(document).ready(function(){
 				$('[data-toggle="tooltip"]').tooltip();   
 			
-				$('button').tooltip().mouseover();			
-			
 				$('.legacy').mousedown(function () {
 					$('[data-toggle="tooltip"]').tooltip("hide");
 				});
@@ -300,7 +300,7 @@
 					$('[data-toggle="tooltip"]').tooltip('hide');
 				});
 				
-				$('control_buttons').on('touchend', function() {
+				$('.control_buttons').on('touchend', function() {
 					$('[data-toggle="tooltip"]').tooltip("show");
 				});
 

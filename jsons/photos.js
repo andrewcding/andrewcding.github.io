@@ -18,7 +18,7 @@ window.PHOTOS = [
   },
   {
     "img": "IMG_3635.JPEG",
-    "caption": "A lone fishing boat among the towerering karst formations.",
+    "caption": "A lone fishing boat among the towering karst formations.",
     "credit": "Ha Long Bay, Vietnam · 2022",
     "long": false,
     "thumb": "boat.jpg"
@@ -306,14 +306,14 @@ window.PHOTOS = [
   {
     "img": "IMG_1060.JPEG",
     "caption": "The spring bloom graces the path to a Chinese temple.",
-    "credit": "Xi'an China · 2022",
+    "credit": "Xi'an, China · 2018",
     "long": false,
     "thumb": "templ2.jpg"
   },
   {
     "img": "IMG_1307.JPEG",
     "caption": "Xi'an's Bell Tower glows in the darkness, a beacon of the city's rich history.",
-    "credit": "Xi'an China · 2022",
+    "credit": "Xi'an, China · 2018",
     "long": false,
     "thumb": "temple.jpg"
   },

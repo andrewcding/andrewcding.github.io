@@ -57,15 +57,11 @@
         <span><a href="mailto:anding@student.ethz.ch">email</a><a href="https://www.linkedin.com/in/andrewcding/" target="_blank" rel="noopener">linkedin</a></span>
     </footer>
 
+    <!-- The number of countries visited, from the same file the travel map reads (tools/build_travel_data.py
+         writes it from jsons/Countries_Visited.geojson, which is far too large to download for one number). -->
+    <script src="travel-data.js"></script>
     <script>
-        // Count visited countries from the same data the travel map uses.
-        fetch('jsons/Countries_Visited.geojson')
-            .then((response) => response.json())
-            .then((data) => {
-                const visited = data.features.filter((f) => f.properties.Visited === 1).length;
-                document.getElementById('country-count').textContent = visited;
-            })
-            .catch(() => {});
+        if (window.TRAVEL) document.getElementById('country-count').textContent = TRAVEL.stats.countries;
     </script>
 </body>
 </html>
