@@ -185,7 +185,7 @@
             pointer-events: none !important;   /* Mapbox sets this inline on its markers; the dot must never take a click */
         }
 
-        /* Where a photo of the open hike was taken (a Mapbox marker): the photo itself, small and round,
+        /* Where a photo of a hike was taken (a Mapbox marker, there once the map is close enough): the photo itself, small and round,
            with a count where several were taken in the same place. Clicking it opens the photo. */
         .photo-spot { width: 30px; height: 30px; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
 
@@ -223,14 +223,12 @@
         /* a wider target than the picture itself, for a pointer as much as for a finger */
         .photo-spot::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
 
-        /* zoomed out, the spots are taken away (hiking.js adds .spots-gone to the map) */
-        .spots-gone .photo-spot { visibility: hidden; }
-
-        /* the card a hovered spot shows: its photos (a photo on its own is shown larger than several side by side) */
-        .spot-popup .mapboxgl-popup-content { padding: 5px; }
+        /* what a hovered spot shows: its photos, each with the thin white edge of the spot itself and no card
+           behind them (a photo on its own is shown larger than several side by side) */
+        .spot-popup .mapboxgl-popup-content { padding: 0; border: 0; background: none; box-shadow: none; }
 
         .spot-peek { display: flex; gap: 4px; }
-        .spot-peek span { position: relative; width: 132px; height: 132px; border-radius: 2px; overflow: hidden; background: var(--tile); }
+        .spot-peek span { position: relative; width: 132px; height: 132px; box-sizing: border-box; border: 2px solid #fff; border-radius: 4px; overflow: hidden; background: var(--tile); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3); }
         .spot-peek span:only-child { width: 190px; height: 190px; }
         .spot-peek img { display: block; width: 100%; height: 100%; object-fit: cover; }
         .spot-peek b { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(41, 41, 47, 0.62); font-size: 14px; font-weight: 400; }

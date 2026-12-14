@@ -49,6 +49,7 @@ const {
 let activeYear = null;    // null = every year
 let openHike = null;      // index of the hike in the panel
 let tableOpen = false;    // the panel is showing the table of hikes
+let countryOpen = null;   // name of the country whose list of hikes the panel is showing
 let sortBy = 'date';      // the table's ranking: a COLUMNS key...
 let sortDown = true;      // ...and its direction
 
@@ -338,6 +339,7 @@ function applyYear() {
     const filter = activeYear ? ['==', ['get', 'year'], activeYear] : null;
     for (const layer of ['hike-casing', 'hike-lines', 'hike-hit']) map.setFilter(layer, filter);
     map.getSource('dots').setData(dotCollection());
+    showSpots();
 }
 
 
@@ -362,11 +364,13 @@ new ResizeObserver(setFold).observe(panelBody);
 // of the sheet as tall as it now is)
 function panelFilled() {
     tableOpen = false;
+    countryOpen = null;
     setFold();
 }
 
 function panelClosed() {
     tableOpen = false;
+    countryOpen = null;
     select(null);
 }
 
@@ -377,7 +381,8 @@ function select(hike) {
     openHike = hike ? hike.i : null;
     setPlaying(false);
     if (!hike) moveCursor = null;
-    clearPhotoSpots();
+    releaseThumbs();
+    showSpots();
     if (!isReady()) return;
     const filter = ['==', ['get', 'i'], hike ? hike.i : -1];
     map.setFilter('hike-open-casing', filter);
@@ -403,6 +408,9 @@ function setCursor(coordinates) {
     cursorShown = Boolean(coordinates);
     if (cursorShown) cursor.addTo(map); else cursor.remove();
 }
+
+// a flight's pace: it starts and lands gently
+const softly = (t) => (1 - Math.cos(Math.PI * t)) / 2;
 
 // fly to a set of bounding boxes, fitted into the part of the map the panel leaves visible
 function frame(bboxes, maxZoom, panelOpen = true) {
@@ -437,11 +445,17 @@ function frame(bboxes, maxZoom, panelOpen = true) {
     // fly over flat ground: the terrain rises again on landing if the map is tilted (see syncRelief)
     flying = true;
     syncRelief();
-    // Somewhere already on screen: glide straight there. Somewhere else: zoom out, cross and zoom back
-    // in, because a straight line at this zoom would ask for every tile along the way.
+    // Somewhere on screen at about this zoom: glide straight there. Anything else is flown: across, that
+    // zooms out and back in, because a straight line would ask for every tile along the way; and down
+    // from a dot, it keeps the hike in view as it grows, where a glide swings it far off the screen and
+    // back. A flight takes longer the more it zooms, so it never rushes at the ground.
     const far = !map.getBounds().contains(camera.center);
-    if (far) map.flyTo({ ...camera, duration: 2600 });
-    else map.easeTo({ ...camera, duration: 1400 });   // as long as the panel takes to slide in (--slide in map.css)
+    const levels = Math.abs(camera.zoom - map.getZoom());
+    if (far || levels > 1.5) {
+        map.flyTo({ ...camera, duration: Math.min(3400, Math.max(far ? 2600 : 1400, 900 + 240 * levels)), easing: softly });
+    } else {
+        map.easeTo({ ...camera, duration: 1400 });   // as long as the panel takes to slide in (--slide in map.css)
+    }
     map.once('moveend', () => { flying = false; syncRelief(); });
 }
 
@@ -559,110 +573,148 @@ function profileChart(hike) {
 
 // ---------- a hike's photos ----------
 
-// The photos of the open hike: a grid of thumbnails in the panel, and a spot on the route where each
-// was taken. Photos taken close together share a spot, so the spots do not pile up. Clicking a
-// thumbnail or a spot opens the photo large, with the hike's others to step through (map.js's viewer).
+// A hike's photos: a spot on the route where each was taken, and, while the hike is open, a grid of
+// thumbnails in the panel. Photos taken close together share a spot, so the spots do not pile up.
+// Clicking a thumbnail or a spot opens the photo large, with the hike's others to step through (map.js's viewer).
 const SAME_SPOT = 0.075;   // photos nearer than this share of the hike's extent share a spot (about a spot's width once the hike fills the map)
 const PEEK = 4;            // photos shown when a spot is hovered
-let photoSpots = [];       // the markers on the map
 // hovering a spot shows its photos, in a card on the spot (as a place does on the travel map)
 const spotPeek = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, maxWidth: 'none', offset: 19, className: 'spot-popup' });
 
-// Zoomed out, a hike shrinks on the screen and its spots would pile up on one another: they are taken
-// away instead, at once (no fading: half there, they only smudge the route), and are back as soon as the
-// map closes in again. It goes by how big the hike is on screen, so a long hike keeps its spots further
-// out than a short one.
+// Every hike shows its spots, open or not, once the map is as close as SPOTS_ZOOM: the same for all of
+// them. Further out they are taken away, at once (no fading: half there, they only smudge the route).
+// The open hike keeps its spots further out than that if it is a long one, for as long as it is big
+// enough on the screen that they do not pile up.
+const SPOTS_ZOOM = 12;    // close enough that the spots of all but the shortest hikes stand apart
 const HIKE_ZOOM = 14;     // the closest the map goes to frame a hike
 const SPOT_ACROSS = { wide: 270, narrow: 180 };   // px the hike must be across (corner to corner) for its spots to show: a phone frames a hike smaller
-let spotZoom = null;      // the zoom at which the open hike is that big (null: no spots)
-let spotsShown = true;
 
-function showSpots() {
-    const shown = spotZoom === null || map.getZoom() >= spotZoom;
-    if (shown === spotsShown) return;
-    spotsShown = shown;
-    // on the map's container, not on the markers: Mapbox sets a marker's own styles as it moves it
-    map.getContainer().classList.toggle('spots-gone', !shown);   // hiking.html hides them: out of sight, they take no clicks either
-    if (!shown) spotPeek.remove();
-}
-map.on('zoom', showSpots);
+const extent = (hike) => kmBetween([hike.bbox[0], hike.bbox[1]], [hike.bbox[2], hike.bbox[3]]);
 
-function clearPhotoSpots() {
-    for (const spot of photoSpots) spot.remove();
-    photoSpots = [];
-    spotZoom = null;
-    spotPeek.remove();
-}
-
-function hikePhotos(hike) {
-    const photos = hike.photos;
-    if (!photos.length) return [];
-
-    // the photos as map.js's grid of thumbnails and its large viewer take them
-    const shots = photos.map((photo, k) => ({
-        src: `imgs/hikes/${photo.img}`,
-        thumb: `imgs/hikes/thumbnails/${photo.img}`,
-        title: hike.name,
-        alt: `Photo ${k + 1} from ${hike.name}`,
-        meta: fullDate(hike),
-        hint: 'View larger',
-    }));
-    const grid = thumbGrid(shots);
-    const thumbs = [...grid.children];
-
-    // one spot on the map for each place photos were taken
-    const groups = [];   // [{ where, members: [k, ...], pin }]
-    const across = kmBetween([hike.bbox[0], hike.bbox[1]], [hike.bbox[2], hike.bbox[3]]);
-    const near = across * SAME_SPOT;
-    // (the Earth is 40,075 km round, drawn 512 px wide at zoom 0 and twice that each zoom; a hike too short
-    // to be that big even at HIKE_ZOOM shows its spots from there)
+// the zoom from which the open hike shows its spots: where it is that big, or SPOTS_ZOOM if that is further out
+// (the Earth is 40,075 km round, drawn 512 px wide at zoom 0 and twice that each zoom)
+function spotZoom(hike) {
     const latitude = (hike.bbox[1] + hike.bbox[3]) / 2 * Math.PI / 180;
-    spotZoom = Math.min(HIKE_ZOOM, Math.log2(SPOT_ACROSS[narrow.matches ? 'narrow' : 'wide'] * 40075 * Math.cos(latitude) / (512 * across)));
-    showSpots();
-    photos.forEach((photo, k) => {
+    return Math.min(SPOTS_ZOOM, Math.log2(SPOT_ACROSS[narrow.matches ? 'narrow' : 'wide'] * 40075 * Math.cos(latitude) / (512 * extent(hike))));
+}
+
+// the photos of a hike as map.js's grid of thumbnails and its large viewer take them
+const hikeShots = (hike) => hike.photos.map((photo, k) => ({
+    src: `imgs/hikes/${photo.img}`,
+    thumb: `imgs/hikes/thumbnails/${photo.img}`,
+    title: hike.name,
+    alt: `Photo ${k + 1} from ${hike.name}`,
+    meta: fullDate(hike),
+    hint: 'View larger',
+}));
+
+// The spots of a hike, made the first time they are needed and kept: [{ where, members: [k, ...], pin, marker }],
+// one for each place photos were taken.
+const spotsOf = new Map();   // hike.i -> its spots
+const spotsUp = new Set();   // the hikes (hike.i) whose spots are on the map
+let openThumbs = [];         // the open hike's thumbnails in the panel
+let peeking = null;          // the spot whose card is up
+
+function photoSpots(hike) {
+    if (spotsOf.has(hike.i)) return spotsOf.get(hike.i);
+    const shots = hikeShots(hike);
+    const near = extent(hike) * SAME_SPOT;
+    const spots = [];
+    hike.photos.forEach((photo, k) => {
         if (photo.at === null) return;
         const where = pointAlong(hike, photo.at);
-        const group = groups.find((g) => kmBetween(g.where, where) < near);
-        if (group) group.members.push(k); else groups.push({ where, members: [k] });
+        const spot = spots.find((s) => kmBetween(s.where, where) < near);
+        if (spot) spot.members.push(k); else spots.push({ where, members: [k] });
     });
-    for (const group of groups) {
+    for (const spot of spots) {
         // A spot is the photo itself, small and round (the first of them, with a count, where several
         // share it). Mapbox moves the button itself with a transform, so the picture that grows on hover
         // is a child of it.
         const picture = el('span');
-        picture.style.backgroundImage = `url("imgs/hikes/thumbnails/${photos[group.members[0]].img}")`;
-        group.pin = el('button', { className: 'photo-spot' }, picture);
-        if (group.members.length > 1) group.pin.append(el('b', { textContent: group.members.length }));
-        group.pin.setAttribute('aria-label', `${plural(group.members.length, 'photo')} taken here`);
-        group.pin.addEventListener('click', (e) => {
+        picture.style.backgroundImage = `url("${shots[spot.members[0]].thumb}")`;
+        spot.pin = el('button', { className: 'photo-spot' }, picture);
+        if (spot.members.length > 1) spot.pin.append(el('b', { textContent: spot.members.length }));
+        spot.pin.setAttribute('aria-label', `${plural(spot.members.length, 'photo')} from ${hike.name} taken here`);
+        spot.pin.addEventListener('click', (e) => {
             e.stopPropagation();   // the map must not take this for a click on whatever is under the spot
-            spotPeek.remove();
-            openViewer(shots, group.members[0]);
+            endPeek();
+            openViewer(shots, spot.members[0]);
         });
-        // Under the pointer a spot shows its photos in a card, and it and its thumbnails in the panel
-        // light each other up (a finger does not hover).
-        const light = (on) => (e) => {
+        // Under the pointer a spot shows its photos in a card, and lights up its thumbnails if they are
+        // in the panel (a finger does not hover).
+        spot.pin.addEventListener('pointerenter', (e) => {
             if (e.pointerType === 'touch') return;
-            for (const k of group.members) thumbs[k].classList.toggle('hot', on);
-            if (!on) return spotPeek.remove();
+            endPeek();
+            peeking = spot;
+            if (hike.i === openHike) for (const k of spot.members) openThumbs[k].classList.add('hot');
             const card = el('div', { className: 'spot-peek' });
-            group.members.slice(0, PEEK).forEach((k, n) => {
-                const tile = el('span', {}, el('img', { src: `imgs/hikes/thumbnails/${photos[k].img}`, alt: '' }));
+            spot.members.slice(0, PEEK).forEach((k, n) => {
+                const tile = el('span', {}, el('img', { src: shots[k].thumb, alt: '' }));
                 // the last one says how many more there are
-                if (n === PEEK - 1 && group.members.length > PEEK) tile.append(el('b', { textContent: `+${group.members.length - PEEK}` }));
+                if (n === PEEK - 1 && spot.members.length > PEEK) tile.append(el('b', { textContent: `+${spot.members.length - PEEK}` }));
                 card.append(tile);
             });
-            spotPeek.setLngLat(group.where).setDOMContent(card).addTo(map);
-        };
-        group.pin.addEventListener('pointerenter', light(true));
-        group.pin.addEventListener('pointerleave', light(false));
-        for (const k of group.members) {
-            thumbs[k].addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') group.pin.classList.add('hot'); });
-            thumbs[k].addEventListener('pointerleave', () => group.pin.classList.remove('hot'));
-        }
-        photoSpots.push(new mapboxgl.Marker({ element: group.pin }).setLngLat(group.where).addTo(map));
+            spotPeek.setLngLat(spot.where).setDOMContent(card).addTo(map);
+        });
+        spot.pin.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') endPeek(); });
+        spot.marker = new mapboxgl.Marker({ element: spot.pin }).setLngLat(spot.where);
     }
+    spotsOf.set(hike.i, spots);
+    return spots;
+}
 
+// the hovered spot's card goes, and its thumbnails go back to rest
+function endPeek() {
+    peeking = null;
+    spotPeek.remove();
+    for (const thumb of openThumbs) thumb.classList.remove('hot');
+}
+
+// Put up the spots of every hike that is in view, once the map is close enough, and take the others' away. A year
+// filter takes the spots of the routes it hides, though never the open hike's.
+function showSpots() {
+    const zoom = map.getZoom();
+    if (zoom < ROUTE_ZOOM && !spotsUp.size) return;   // the usual case far out: nothing to do
+    const view = zoom < ROUTE_ZOOM ? null : map.getBounds();
+    for (const hike of HIKES) {
+        if (!hike.photos.length) continue;
+        const [west, south, east, north] = hike.bbox;
+        const shown = view !== null
+            && (hike.i === openHike || !activeYear || hike.year === activeYear)
+            && zoom >= (hike.i === openHike ? spotZoom(hike) : SPOTS_ZOOM)
+            && west <= view.getEast() && east >= view.getWest() && south <= view.getNorth() && north >= view.getSouth();
+        if (shown === spotsUp.has(hike.i)) continue;
+        const spots = photoSpots(hike);
+        if (shown) {
+            spotsUp.add(hike.i);
+            for (const spot of spots) spot.marker.addTo(map);
+        } else {
+            spotsUp.delete(hike.i);
+            if (spots.includes(peeking)) endPeek();   // taken from under the pointer, a spot is never told that it left
+            for (const spot of spots) spot.marker.remove();
+        }
+    }
+}
+map.on('move', showSpots);   // (zooming is moving too)
+
+// the hike that was open is closing, or making way for another: its spots stay, at rest
+function releaseThumbs() {
+    endPeek();
+    openThumbs = [];
+    for (const i of spotsUp) for (const spot of spotsOf.get(i)) spot.pin.classList.remove('hot');
+}
+
+// the grid of the open hike's photos for the panel: a thumbnail under the pointer lights up its spot
+function hikePhotos(hike) {
+    if (!hike.photos.length) return [];
+    const grid = thumbGrid(hikeShots(hike));
+    openThumbs = [...grid.children];
+    for (const spot of photoSpots(hike)) {
+        for (const k of spot.members) {
+            openThumbs[k].addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') spot.pin.classList.add('hot'); });
+            openThumbs[k].addEventListener('pointerleave', () => spot.pin.classList.remove('hot'));
+        }
+    }
     return [grid];
 }
 
@@ -687,7 +739,7 @@ function showHike(i) {
     const back = el('button', { className: 'textlink', textContent: '← all hikes' });
     back.addEventListener('click', () => showAll());
 
-    select(hike);   // first: it clears the last hike's photo spots and profile cursor
+    select(hike);   // first: it lets go of the last hike's thumbnails and profile cursor
     openPanel(
         el('p', { className: 'panel-back' }, back),
         kicker,
@@ -715,16 +767,21 @@ function totals(hikes) {
     ].join(' · ');
 }
 
-function showCountry(name) {
-    const hikes = HIKES.filter((h) => h.country === name);
-    if (!hikes.length) return closePanel();
+// A country's hikes: those of the chosen year while the year filter is on, like the map and the stats.
+// (move false: the list is only being drawn again for another year, and the map stays where it is)
+function showCountry(name, move = true) {
+    const inCountry = HIKES.filter((h) => h.country === name);
+    if (!inCountry.length) return closePanel();
+    const hikes = inCountry.filter((h) => !activeYear || h.year === activeYear);
     openPanel(
         el('h2', { className: 'panel-title', textContent: name }),
-        el('p', { className: 'panel-meta', textContent: totals(hikes) }),
-        hikeList(hikes),
+        el('p', { className: 'panel-meta', textContent: hikes.length ? [activeYear, totals(hikes)].filter(Boolean).join(' · ') : `no hikes in ${activeYear}` }),
+        ...(hikes.length ? [hikeList(hikes)] : []),
     );
+    countryOpen = name;   // after openPanel, which forgets the last one (panelFilled)
     select(null);
-    frame(hikes.map((h) => h.bbox), 9);
+    // a year with no hike here still shows the country
+    if (move) frame((hikes.length ? hikes : inCountry).map((h) => h.bbox), 9);
 }
 
 // the table's columns: what each one sorts by, what it shows, and which way it sorts first
@@ -924,6 +981,7 @@ for (const year of [null, ...years]) {
         layFoot();   // the line is a different length now
         tintFloating();
         if (tableOpen) showAll();
+        else if (countryOpen) showCountry(countryOpen, false);
         // an open hike from another year would be left hanging without its line
         if (openHike !== null && year && HIKES[openHike].year !== year) closePanel();
     });
