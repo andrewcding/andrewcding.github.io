@@ -29,6 +29,8 @@ const {
     panelClosed: () => select(null),
 });
 
+const NAMES_ZOOM = 7.5;   // each place's name fades in beside its dot from this zoom, fully there half a level later (the map stops at maxZoom, 9)
+
 let places = [];          // features of Places_Visited.geojson
 let placeById = new Map();
 // asked for straight away, so it arrives while the map itself is still loading
@@ -120,6 +122,42 @@ async function addLayers() {
         },
     });
 
+    // close in, every place is named beside its dot; where names would run into each other, some wait until
+    // they have room. A place with photos gets its name before one without.
+    map.addLayer({
+        id: 'places_names',
+        type: 'symbol',
+        source: 'places_source',
+        minzoom: NAMES_ZOOM,
+        layout: {
+            'text-field': ['get', 'PlaceName'],
+            'text-font': ['Open Sans Semibold', 'Arial Unicode MS Regular'],
+            'text-size': 12,
+            'text-variable-anchor': ['top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'],
+            'text-radial-offset': 0.75,
+            'text-justify': 'auto',
+            'symbol-sort-key': ['-', 0, ['get', 'n']],
+        },
+        paint: {
+            'text-color': '#29292f',
+            'text-halo-color': 'rgba(255, 255, 255, 0.85)',
+            'text-halo-width': 1.2,
+            'text-opacity': ['interpolate', ['linear'], ['zoom'], NAMES_ZOOM, 0, NAMES_ZOOM + 0.5, 1],
+        },
+    }, 'places_lived');   // under the stars, so a name makes way for a star and never hides it
+
+    // Names keep clear of each other by themselves but know nothing of the dots, which are circles. An empty
+    // picture on every dot, placed before the names, keeps them off it.
+    const DOT_BOX = 10;   // px
+    map.addImage('dot-box', { width: DOT_BOX, height: DOT_BOX, data: new Uint8Array(DOT_BOX * DOT_BOX * 4) });
+    map.addLayer({
+        id: 'places_names_keepout',
+        type: 'symbol',
+        source: 'places_source',
+        minzoom: NAMES_ZOOM,
+        layout: { 'icon-image': 'dot-box', 'icon-allow-overlap': true, 'icon-padding': 0 },
+    }, 'places_lived');
+
     // the places lived in, named while the "lived" count is hovered or pinned
     map.addSource('journey', { type: 'geojson', data: journeyData() });
     map.addLayer({
@@ -129,6 +167,7 @@ async function addLayers() {
         layout: {
             visibility: 'none',
             'text-field': ['get', 'label'],
+            'text-font': ['Open Sans Semibold', 'Arial Unicode MS Regular'],
             'text-size': 12,
             'text-anchor': 'top',
             'text-offset': [0, 0.8],
@@ -156,11 +195,11 @@ function moveTo(camera) {
     map.easeTo({ ...camera, duration: 1400 });
 }
 
-function select(coordinates) {
+function select(place) {
     if (!isReady()) return;
     map.getSource('selected').setData({
         type: 'FeatureCollection',
-        features: coordinates ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates } }] : [],
+        features: place ? [{ type: 'Feature', properties: { Lived: place.properties.Lived }, geometry: place.geometry }] : [],
     });
 }
 
@@ -241,7 +280,6 @@ function shot(photo) {
         thumb: `${photo.thumb}`,
         title: photo.title,
         meta: monthYear(photo),
-        caption: photo.caption,
     };
 }
 
@@ -306,7 +344,7 @@ function showPlace(id) {
         ].filter(Boolean).join(' · ') }),
         ...(nearby.length ? [thumbGrid(nearby.map(shot))] : []),
     );
-    select(here);
+    select(place);
     flyTo(here, 4.5);
 }
 
@@ -314,9 +352,10 @@ function showPlace(id) {
 
 // How near the pointer has to be to a dot to count is map.js's reach(), more for a finger than for a
 // mouse. The nearest dot within reach wins, so the reach can be generous without picking the wrong dot
-// where they crowd.
+// where they crowd. A place's name counts as its dot, unless the pointer is right on another dot.
+const ON_DOT = 6;   // px
 
-// what is under the pointer: the nearest place within reach, or else the country
+// what is under the pointer: the nearest place within reach or the one whose name it is on, or else the country
 function topHit(point) {
     const within = reach();
     const box = [[point.x - within, point.y - within], [point.x + within, point.y + within]];
@@ -326,6 +365,10 @@ function topHit(point) {
         const at = map.project(placeById.get(f.id).geometry.coordinates);
         const d = Math.hypot(at.x - point.x, at.y - point.y);
         if (d <= distance) { nearest = f; distance = d; }
+    }
+    if (!nearest || distance > ON_DOT) {
+        const [named] = map.queryRenderedFeatures(point, { layers: ['places_names'] });
+        if (named) return { id: named.id, layer: { id: 'places_visited' } };
     }
     return nearest || countryAt(point);
 }
@@ -446,7 +489,9 @@ function showJourney(on) {
     const only = on ? ['==', ['get', 'Lived'], 1] : null;
     map.setFilter('places_point', only);
     map.setFilter('places_visited', only);
+    map.setFilter('selected-dot', only);   // the open place's dot too, unless I lived there
     map.setLayoutProperty('journey-stops', 'visibility', on ? 'visible' : 'none');
+    map.setLayoutProperty('places_names', 'visibility', on ? 'none' : 'visible');   // the journey has its own names
     map.setLayoutProperty('places_lived', 'text-allow-overlap', on);   // each ✦ stays, just above its label
 }
 

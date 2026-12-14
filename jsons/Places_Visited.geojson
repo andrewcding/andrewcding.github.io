@@ -6528,6 +6528,23 @@
         "Country": "United States",
         "Lived": 0
       }
+    },
+    {
+      "type": "Feature",
+      "id": 388,
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -71.0981625,
+          42.3871943
+        ]
+      },
+      "properties": {
+        "OBJECTID": 388,
+        "PlaceName": "Somerville",
+        "Country": "United States",
+        "Lived": 0
+      }
     }
   ]
 }

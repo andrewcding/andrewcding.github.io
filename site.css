@@ -126,7 +126,12 @@ main {
     width: 100%;
     max-width: 1180px;
     margin: 0 auto;
-    padding: clamp(44px, 9vh, 92px) var(--pad) 88px;
+    padding: clamp(44px, 9vh, 92px) var(--pad) 56px;
+}
+
+/* the menu sits on its own lines here, right above the content: keep the two close */
+@media (max-width: 860px) {
+    main { padding-top: 26px; }
 }
 
 .page-title {
@@ -168,19 +173,6 @@ main {
 
 .section-head a:hover { color: var(--text); }
 
-.site-footer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px 24px;
-    padding: 0 var(--pad) 26px;
-    font-size: 13.5px;
-    color: var(--muted);
-}
-
-.site-footer a:hover { color: var(--text); }
-.site-footer span + span a + a { margin-left: 16px; }
-
 
 /* ---------- home ---------- */
 
@@ -209,7 +201,7 @@ main {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 28px;
-    margin-top: clamp(56px, 9vh, 96px);
+    margin-bottom: clamp(48px, 9vh, 92px);
 }
 
 .path {
@@ -303,6 +295,9 @@ main {
     line-height: 1.35;
 }
 
+.card h3 .mark-end { white-space: nowrap; }
+.card h3 .mark { width: auto; height: 1.12em; margin-left: 0.35em; vertical-align: -0.2em; }
+
 .card:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
 .card .meta {
@@ -392,7 +387,7 @@ main {
 .entry h3 .mark.igeo { height: 1.12em; vertical-align: -0.2em; }
 /* lettering logos (MIT, ETH) sit at about the height of the heading's capitals */
 .entry h3 .mark.lettering { height: 0.78em; margin-left: 0.4em; vertical-align: -0.01em; }
-.entry h3 .mark.lettering.epfl { height: 0.66em; }
+.entry h3 .mark.lettering.epfl { height: 0.74em; vertical-align: 0.005em; }   /* the capitals' own height, standing on the same line */
 .entry h3 .mark.lettering.eth { height: 0.74em; }   /* taller box: it includes the dots of the ü */
 /* university shields, a little smaller than the round marks */
 .entry h3 .mark.crest { height: 1.05em; vertical-align: -0.16em; }

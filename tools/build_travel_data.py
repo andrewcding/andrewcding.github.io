@@ -4,9 +4,11 @@ Usage:
     python tools/build_travel_data.py
 
 Reads:
-    jsons/photos.js                  the photo album (captions, credits)
+    jsons/photos.js                  the photo album (credits; its captions are shown on photo.html only)
     imgs/photo/*                     for each album photo's GPS position and capture date (EXIF)
-    jsons/map_photos.json            photos that are on the map only (added with tools/add_map_photo.py)
+    jsons/map_photos.json            photos that are on the map only (added with tools/add_map_photo.py).
+                                     Their files are in imgs/map/, or in imgs/hikes/ for one the hiking
+                                     map has too: a picture on both maps is saved once
     jsons/Places_Visited.geojson     the dots on the travel map
     jsons/Countries_Visited.geojson  the country polygons
 
@@ -174,7 +176,6 @@ def main():
             "i": len(out),
             "src": "imgs/photo/" + photo["img"],
             "thumb": "imgs/photo/thumbnails/" + photo["thumb"],
-            "caption": photo.get("caption", ""),
             "title": title,
             "year": credit_year or exif_year,
             "date": date,
@@ -191,11 +192,13 @@ def main():
         country = country_at(photo["lng"], photo["lat"])
         if country is None:
             notes.append(f"map photo is not in any country polygon: {photo['img']}  {photo['title']}")
+        folder = "imgs/hikes/" if os.path.exists(os.path.join(ROOT, "imgs", "hikes", photo["img"])) else "imgs/map/"
+        if folder == "imgs/hikes/" and os.path.exists(os.path.join(ROOT, "imgs", "map", photo["img"])):
+            notes.append(f"SAVED TWICE: the copies in imgs/map/ and imgs/map/thumbnails/ can be deleted: {photo['img']}")
         out.append({
             "i": len(out),
-            "src": "imgs/map/" + photo["img"],
-            "thumb": "imgs/map/thumbnails/" + photo["img"],
-            "caption": photo.get("caption", ""),
+            "src": folder + photo["img"],
+            "thumb": folder + "thumbnails/" + photo["img"],
             "title": photo["title"],
             "year": int(photo["date"][:4]) if photo.get("date") else None,
             "date": photo.get("date"),

@@ -9,6 +9,7 @@ What it does:
        --date YYYY-MM-DD when the file has none, or to override it.
     2. Saves a 1280px copy in imgs/map/ and a 300px square thumbnail in imgs/map/thumbnails/.
        The copies carry no metadata, so the exact GPS position is not published.
+       A photo the hiking map already has is not saved again: the map uses the one in imgs/hikes/.
     3. Appends the entry to jsons/map_photos.json (position rounded to about 100 m).
 
 Then run   python tools/build_travel_data.py   to rebuild the map's data.
@@ -34,6 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP_PHOTOS = os.path.join(ROOT, "jsons", "map_photos.json")
 MAP_DIR = os.path.join(ROOT, "imgs", "map")
 THUMB_DIR = os.path.join(MAP_DIR, "thumbnails")
+HIKE_DIR = os.path.join(ROOT, "imgs", "hikes")   # the hiking map's photos
 
 MAX_DIM = 1280
 JPEG_QUALITY = 78
@@ -94,13 +96,14 @@ def add_map_photo(path, title, position=None, date=None, photos=None):
     if any(p["img"] == name for p in photos):
         raise ValueError(f"{name} is already on the map")
 
-    os.makedirs(THUMB_DIR, exist_ok=True)
-    image = ImageOps.exif_transpose(source).convert("RGB")
-    full = image.copy()
-    full.thumbnail((MAX_DIM, MAX_DIM), Image.LANCZOS)
-    full.save(os.path.join(MAP_DIR, name), "JPEG", quality=JPEG_QUALITY, progressive=True, optimize=True)
-    ImageOps.fit(image, (THUMB_SIZE, THUMB_SIZE), Image.LANCZOS).save(
-        os.path.join(THUMB_DIR, name), "JPEG", quality=JPEG_QUALITY, optimize=True)
+    if not os.path.exists(os.path.join(HIKE_DIR, name)):
+        os.makedirs(THUMB_DIR, exist_ok=True)
+        image = ImageOps.exif_transpose(source).convert("RGB")
+        full = image.copy()
+        full.thumbnail((MAX_DIM, MAX_DIM), Image.LANCZOS)
+        full.save(os.path.join(MAP_DIR, name), "JPEG", quality=JPEG_QUALITY, progressive=True, optimize=True)
+        ImageOps.fit(image, (THUMB_SIZE, THUMB_SIZE), Image.LANCZOS).save(
+            os.path.join(THUMB_DIR, name), "JPEG", quality=JPEG_QUALITY, optimize=True)
 
     entry = {
         "img": name,
@@ -135,8 +138,11 @@ def main():
         entry = add_map_photo(args.image, title, position, args.date)
     except ValueError as e:
         sys.exit(str(e))
-    size = os.path.getsize(os.path.join(MAP_DIR, entry["img"])) // 1024
-    print(f"image -> imgs/map/{entry['img']} ({size} KB), thumbnail -> imgs/map/thumbnails/{entry['img']}")
+    if os.path.exists(os.path.join(MAP_DIR, entry["img"])):
+        size = os.path.getsize(os.path.join(MAP_DIR, entry["img"])) // 1024
+        print(f"image -> imgs/map/{entry['img']} ({size} KB), thumbnail -> imgs/map/thumbnails/{entry['img']}")
+    else:
+        print(f"already saved for the hiking map: using imgs/hikes/{entry['img']}")
     print(f"added to jsons/map_photos.json: {entry['title']}, {entry['date']}, {entry['lat']}, {entry['lng']}")
     print("now run: python tools/build_travel_data.py")
 

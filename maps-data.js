@@ -3,6 +3,7 @@
 //   thumb:    960x600 image in thumbs/, or null to show the placeholder tile
 //   lead:     optional squarer image for the big first card on the home page
 //   focus:    optional CSS object-position, for when the card crops the image
+//   mark:     optional small logo shown after the title
 //   newTab:   open in a new tab (full-screen apps and outside links)
 //   pdf:      the link is a PDF (shown next to the year)
 //   (a ?v=2 or similar after a file name only forces browsers to drop their saved copy; bump it when a file is replaced)
@@ -21,7 +22,7 @@ const MAPS = [
         title: 'MATSim Model Dashboard',
         year: 2026, kind: 'dashboard', group: 'interactive',
         href: 'eth-dashboard/', newTab: true,
-        thumb: 'thumbs/matsim-dashboard.jpg',
+        thumb: 'thumbs/matsim-dashboard.jpg?v=2',
         blurb: 'Companion dashboard for the same simulation: mode share and trip distance charts by municipality.',
     },
     {
@@ -35,7 +36,7 @@ const MAPS = [
         title: 'Flight Isochrones',
         year: 2025, kind: 'web map', group: 'interactive',
         href: 'flightisochrones/', newTab: true, featured: 2,
-        thumb: 'thumbs/flight-isochrones.jpg',
+        thumb: 'thumbs/flight-isochrones.jpg?v=2',
         blurb: 'Direct flights from major airport hubs, and how far you can get from each in a given amount of time.',
     },
     {
@@ -49,7 +50,7 @@ const MAPS = [
         title: 'ESRI ECCE App Challenge - Metro Booming',
         year: 2024, kind: 'web app', group: 'interactive',
         href: 'https://metrobooming.vercel.app/', newTab: true, external: true,
-        thumb: 'thumbs/metro-booming.jpg',
+        thumb: 'thumbs/metro-booming.jpg?v=8',
         blurb: 'Vancouver\'s housing shortage in 3D, and how re-zoning single-family lots could change it. 1st runner-up.',
     },
     {
@@ -77,7 +78,7 @@ const MAPS = [
         title: 'Travel Map',
         year: 2023, kind: 'web map', group: 'interactive',
         href: 'travel.html',
-        thumb: 'thumbs/travel-map.jpg',
+        thumb: 'thumbs/travel-map.jpg?v=3',
         blurb: 'A globe of the countries and places I have visited.',
     },
     {
@@ -112,6 +113,7 @@ const MAPS = [
     },
     {
         title: '2019 International Geography Olympiad - Poster Competition Submission',
+        mark: 'imgs/igeo-logo.png',
         year: 2019, kind: 'poster', group: 'print',
         href: 'pdfs/iGeo2019Poster_Canada.pdf', newTab: true, pdf: true,
         thumb: 'thumbs/igeo-poster.jpg',

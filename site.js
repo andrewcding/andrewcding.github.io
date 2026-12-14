@@ -28,6 +28,21 @@ function mapCard(map, index, lead = false) {
     const text = document.createElement('div');
     const title = document.createElement('h3');
     title.textContent = map.title + (map.external ? ' ↗' : '');
+    if (map.mark) {
+        // the logo stays on the same line as the last word
+        const words = map.title.split(' ');
+        const end = document.createElement('span');
+        end.className = 'mark-end';
+        end.textContent = words.pop();
+        const mark = document.createElement('img');
+        mark.className = 'mark';
+        mark.src = map.mark;
+        mark.alt = '';
+        mark.height = 19;
+        end.append(mark);
+        title.textContent = words.join(' ') + ' ';
+        title.append(end);
+    }
     const meta = document.createElement('p');
     meta.className = 'meta';
     meta.textContent = `${map.year} · ${map.kind}${map.pdf ? ' · PDF' : ''}`;
