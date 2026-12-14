@@ -3,7 +3,7 @@
 //   thumb:    960x600 image in thumbs/, or null to show the placeholder tile
 //   lead:     optional squarer image for the big first card on the home page
 //   focus:    optional CSS object-position, for when the card crops the image
-//   mark:     optional small logo shown after the title
+//   mark:     optional small logo shown after the title, or after its first line when the title has a \n in it
 //   newTab:   open in a new tab (full-screen apps and outside links); adds the ↗ after the title
 //   pdf:      the link is a PDF (shown next to the year)
 //   (a ?v=2 or similar after a file name only forces browsers to drop their saved copy; bump it when a file is replaced)
@@ -112,7 +112,7 @@ const MAPS = [
         blurb: 'A basemap of Peterborough drawn in the style of a heritage map.',
     },
     {
-        title: '2019 International Geography Olympiad - Poster Competition Submission',
+        title: '2019 International Geography Olympiad\nPoster Competition Submission',
         mark: 'imgs/igeo-logo.png',
         year: 2019, kind: 'poster', group: 'print',
         href: 'pdfs/iGeo2019Poster_Canada.pdf', newTab: true, pdf: true,

@@ -30,8 +30,9 @@ function mapCard(map, index, lead = false) {
     const arrow = map.newTab ? '\u00a0↗' : '';   // opens in a new tab
     title.textContent = map.title + arrow;
     if (map.mark) {
-        // the logo stays on the same line as the last word
-        const words = map.title.split(' ');
+        // the logo stays on the same line as the last word before it
+        const [first, second] = map.title.split('\n');
+        const words = first.split(' ');
         const end = document.createElement('span');
         end.className = 'mark-end';
         end.textContent = words.pop();
@@ -40,9 +41,11 @@ function mapCard(map, index, lead = false) {
         mark.src = map.mark;
         mark.alt = '';
         mark.height = 19;
-        end.append(mark, arrow);
+        end.append(mark);
         title.textContent = words.join(' ') + ' ';
         title.append(end);
+        if (second) title.append(document.createElement('br'), second + arrow);
+        else end.append(arrow);
     }
     const meta = document.createElement('p');
     meta.className = 'meta';
