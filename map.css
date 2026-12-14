@@ -96,7 +96,9 @@ body.panel-open { --slide: 1.4s; }
     overflow-y: auto;
     background: var(--bg);
     border-left: 1px solid var(--line);
-    transform: translateX(100%);
+    /* out of sight by its width as a length, not as 100%: opening may change the width as well, and then
+       the two add up to exactly the way the header and the footer go */
+    transform: translateX(min(var(--panel-w, 400px), 100vw));
     visibility: hidden;
     transition: transform var(--slide) ease, visibility var(--slide), width var(--slide) ease;
     scrollbar-width: thin;
@@ -104,6 +106,16 @@ body.panel-open { --slide: 1.4s; }
     overscroll-behavior: contain;   /* scrolling to its end does not scroll or bounce the page behind */
 }
 .panel.open { transform: none; visibility: visible; }
+
+/* What is in the panel is laid out at once for the width the panel is going to have (less its padding and
+   border), not for the width it has on the way there: the text moves along with the panel's edge and never
+   wraps anew while the panel widens or narrows. What does not fit yet is cut off at the window's edge.
+   (A phone's bottom sheet is always as wide as the screen.) */
+@media (min-width: 701px) {
+    .panel { overflow-x: hidden; }
+    /* (the margin: a scrollbar takes its room out of the padding, which must not leave anything to scroll sideways) */
+    #panel-body { width: calc(min(var(--panel-w, 400px), 100vw) - 49px); margin-right: -24px; }
+}
 
 .panel-close {
     position: absolute;

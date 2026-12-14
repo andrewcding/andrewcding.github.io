@@ -235,11 +235,12 @@ function createMap(settings) {
     // body.panel-open slides the header and the footer out from under the panel (map.css)
     function openPanel(...content) {
         if (panelWidth !== PANEL_WIDTH) setPanelWidth(PANEL_WIDTH);   // a page widens it after opening it
+        // open from here on: what follows may measure the page, and the slide starts from how it is then
+        panel.classList.add('open');
+        document.body.classList.add('panel-open');
         panelBody.replaceChildren(...content);
         if (settings.panelFilled) settings.panelFilled();   // before the map is shifted: it keeps clear of the sheet as tall as it now is
         panel.scrollTop = 0;
-        panel.classList.add('open');
-        document.body.classList.add('panel-open');
         shiftMap();
         setSpin(false);
     }

@@ -12,7 +12,7 @@
 
 const H = window.HIKING;
 const HIKES = H.hikes;
-const TABLE_WIDTH = 660;       // the panel is wider while it holds the table of hikes
+const TABLE_WIDTH = 620;       // the panel is wider while it holds the table of hikes (any wider and the menu takes two lines in a 1536 px window)
 const ROUTE_ZOOM = 8.5;      // further out a hike is a dot, closer in it is its route
 const SWAP = 0.15;          // the two trade places within this much zoom either side of ROUTE_ZOOM
 const CLUSTER_ZOOM = 12;    // the closest a click on a merged dot goes to show the hikes it stands for
@@ -107,11 +107,25 @@ const shares = new Map();
 function lineShares(hike) {
     if (!shares.has(hike.i)) {
         const along = [0];
-        for (let k = 1; k < hike.line.length; k++) along.push(along[k - 1] + kmBetween(hike.line[k - 1], hike.line[k]));
+        const rides = hike.rides || [];   // a ride counts for no distance: the two ends of it are equally far along
+        for (let k = 1; k < hike.line.length; k++) along.push(along[k - 1] + (rides.includes(k) ? 0 : kmBetween(hike.line[k - 1], hike.line[k])));
         const total = along[along.length - 1] || 1;
         shares.set(hike.i, along.map((d) => d / total));
     }
     return shares.get(hike.i);
+}
+
+// A hike's line in parts: those that were walked (one, as nearly always, or more where a cable car or a
+// boat comes in between) or those that were ridden. (hike.rides: the points of the line that a ride arrives at)
+function parts(hike, ridden) {
+    const rides = new Set(hike.rides);
+    const found = [];
+    for (let k = 1; k < hike.line.length; k++) {
+        if (rides.has(k) !== ridden) continue;
+        if (k === 1 || rides.has(k - 1) !== ridden) found.push([hike.line[k - 1]]);
+        found[found.length - 1].push(hike.line[k]);
+    }
+    return found;
 }
 
 // the point a given share of the way along a hike
@@ -190,8 +204,20 @@ function addLayers() {
                 type: 'Feature',
                 id: h.i,
                 properties: { i: h.i, year: h.year },
-                geometry: { type: 'LineString', coordinates: h.line },
+                geometry: { type: 'MultiLineString', coordinates: parts(h, false) },
             })),
+        },
+    });
+    // the cable cars and boats in the middle of a hike
+    map.addSource('rides', {
+        type: 'geojson',
+        data: {
+            type: 'FeatureCollection',
+            features: HIKES.filter((h) => h.rides).flatMap((h) => parts(h, true).map((line) => ({
+                type: 'Feature',
+                properties: { i: h.i, year: h.year },
+                geometry: { type: 'LineString', coordinates: line },
+            }))),
         },
     });
     const round = { 'line-join': 'round', 'line-cap': 'round' };
@@ -199,6 +225,23 @@ function addLayers() {
     // routes come in, and dots go out, over a sliver of zoom around ROUTE_ZOOM
     const routeIn = ['interpolate', ['linear'], ['zoom'], ROUTE_ZOOM - SWAP, 0, ROUTE_ZOOM + SWAP, 1];
     const dotOut = ['interpolate', ['linear'], ['zoom'], ROUTE_ZOOM - SWAP, 1, ROUTE_ZOOM + SWAP, 0];
+    // a ride is dashed and thin, under the routes it joins; the open hike's is there at any zoom, as its route is
+    const dashed = { 'line-color': INK, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.2, 14, 2], 'line-dasharray': [3, 2.5] };
+    map.addLayer({
+        id: 'ride-lines',
+        type: 'line',
+        source: 'rides',
+        minzoom: ROUTE_ZOOM - SWAP,
+        paint: { ...dashed, 'line-opacity': routeIn },
+    });
+    map.addLayer({
+        id: 'ride-open',
+        type: 'line',
+        source: 'rides',
+        maxzoom: ROUTE_ZOOM + SWAP,
+        filter: ['==', ['get', 'i'], -1],
+        paint: dashed,
+    });
     map.addLayer({
         id: 'hike-casing',
         type: 'line',
@@ -337,7 +380,7 @@ function addLayers() {
 function applyYear() {
     if (!isReady()) return;
     const filter = activeYear ? ['==', ['get', 'year'], activeYear] : null;
-    for (const layer of ['hike-casing', 'hike-lines', 'hike-hit']) map.setFilter(layer, filter);
+    for (const layer of ['ride-lines', 'hike-casing', 'hike-lines', 'hike-hit']) map.setFilter(layer, filter);
     map.getSource('dots').setData(dotCollection());
     showSpots();
 }
@@ -387,6 +430,7 @@ function select(hike) {
     const filter = ['==', ['get', 'i'], hike ? hike.i : -1];
     map.setFilter('hike-open-casing', filter);
     map.setFilter('hike-open', filter);
+    map.setFilter('ride-open', filter);
     const ends = [];
     if (hike) {
         const last = hike.line[hike.line.length - 1];
@@ -730,7 +774,7 @@ function showHike(i) {
     const figure = (value, unit, label) => el('div', {},
         el('dt', { textContent: label }),
         el('dd', {}, value, ' ', el('small', { textContent: unit })));
-    const [hours, minutes] = hoursMinutes(hike.moving || hike.elapsed || 0);
+    const minutes = hike.moving || hike.elapsed;   // only the second for a route put together without a recording, neither if its times are not known
 
     const kicker = el('p', { className: 'panel-kicker' }, fullDate(hike));
     if (hike.country) kicker.append(' · ', countryButton(hike.country));
@@ -748,7 +792,7 @@ function showHike(i) {
             figure(km(hike.km), 'km', 'distance'),
             figure(number(hike.up), 'm', 'gain'),
             figure(number(hike.top), 'm', 'highest point'),
-            figure(hours, minutes, 'moving time')),
+            ...(minutes ? [figure(...hoursMinutes(minutes), hike.moving ? 'moving time' : 'total time')] : [])),
         profileChart(hike),
         ...hikePhotos(hike),
         el('div', { className: 'panel-nav' },
@@ -793,7 +837,7 @@ const COLUMNS = [
     { key: 'up', label: 'gain', by: (h) => h.up, down: true, show: (h) => `${number(h.up)} m` },
     { key: 'top', label: 'highest', by: (h) => h.top, down: true, show: (h) => `${number(h.top)} m` },
     { key: 'time', label: 'time', title: 'Moving time', by: (h) => h.moving || h.elapsed || 0, down: true,
-        show: (h) => hoursMinutes(h.moving || h.elapsed || 0).join(' ') },
+        show: (h) => (h.moving || h.elapsed ? hoursMinutes(h.moving || h.elapsed).join(' ') : '–') },
 ];
 
 function hikeTable(hikes) {

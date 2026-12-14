@@ -15,12 +15,18 @@ Writes:
 
 Each track is thinned to the points that matter at this map's zoom levels (about 6 m tolerance) and
 rounded to 5 decimals. Only the date is kept, not the per-point timestamps of the recording.
+
+A cable car or a boat in the middle of a hike: give every point it arrives at <type>ride</type> in the
+GPX file (just the one at the far end if nothing was recorded on the way). The way to such a point
+then counts for no distance and no climb, and the map draws it dashed. (A ride at the start or the end
+is simply deleted from the file.)
 """
 import glob
 import json
 import math
 import os
 import re
+import statistics
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 
@@ -36,6 +42,11 @@ PAUSE_KMH = 0.7        # slower than this counts as standing still, for moving t
 NEAR_HOME_KM = 15
 PHOTO_KM = 3           # a photo belongs to a hike when it was taken this near its route, on one of its days
 
+# Hikes along a cliff edge, where a GPS position a few metres off reads the height of the valley floor or
+# of the top, and every such jump would count as climbing. Their gain is worked out from heights evened out
+# over this many metres to either side; the line and the profile stay as they are.
+CLIFF_M = {"Angels Landing Trail": 150}
+
 # AllTrails names a recording "Afternoon hike at <trail>" unless you rename it
 AUTO_NAME = re.compile(r"^(?:early morning|morning|afternoon|evening|night|lunch)\s+([a-z /&-]+?)\s+at\s+", re.I)
 
@@ -49,6 +60,19 @@ def km_between(a, b):
     lng1, lat1, lng2, lat2 = map(math.radians, (*a, *b))
     h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2
     return 6371 * 2 * math.asin(math.sqrt(h))
+
+
+def file_date(path):
+    """The date in metadata/time: for a route put together by hand, whose points have no times."""
+    time = ET.parse(path).getroot().findtext("g:metadata/g:time", namespaces=NS)
+    return datetime.fromisoformat(time.replace("Z", "+00:00")) if time else None
+
+
+def ride_arrivals(path):
+    """The (lng, lat, time) of each point that a ride arrives at (see the top of this file)."""
+    root = ET.parse(path).getroot()
+    return {(float(p.get("lon")), float(p.get("lat")), p.findtext("g:time", namespaces=NS))
+            for p in root.iterfind("g:trk/g:trkseg/g:trkpt", NS) if p.findtext("g:type", namespaces=NS) == "ride"}
 
 
 def read_track(path):
@@ -90,6 +114,18 @@ def climb(elevations, threshold=3.0):
     return gain
 
 
+def climb_by_cliff(elevations, along, reach):
+    """Total ascent from the middle height within reach metres of each spot, every 10 m of the way."""
+    step, every, cursor = 10, [], 0
+    for k in range(int((along[-1] - along[0]) * 1000 / step) + 1):
+        while cursor < len(along) - 2 and (along[cursor + 1] - along[0]) * 1000 < k * step:
+            cursor += 1
+        every.append(elevations[cursor])
+    n = reach // step
+    middle = [statistics.median(every[max(0, i - n):i + n + 1]) for i in range(len(every))]
+    return climb([statistics.mean(middle[max(0, i - 3):i + 4]) for i in range(len(middle))])
+
+
 def thin(points):
     """Douglas-Peucker in local metres; returns the indices of the points to keep."""
     lat0 = math.radians(points[0][1])
@@ -127,9 +163,19 @@ def main():
             notes.append(f"SKIPPED (no usable track): {file}")
             continue
 
+        # The points a ride arrives at, and the parts that were walked, as (first, end) indices: more than
+        # one where a ride comes between. Points recorded on the way of a ride are in no part.
+        arrivals = {(lng, lat, datetime.fromisoformat(t.replace("Z", "+00:00")) if t else None) for lng, lat, t in ride_arrivals(path)}
+        rides = {i for i, p in enumerate(points) if i and (p[0], p[1], p[3]) in arrivals}
+        cuts = [0] + sorted(rides) + [len(points)]
+        parts = [(first, stop) for first, stop in zip(cuts, cuts[1:]) if stop not in rides or first not in rides or stop - first > 1]
+
         # distance along the track, and moving time (time spent faster than a slow shuffle)
         along, moving = [0.0], 0.0
-        for a, b in zip(points, points[1:]):
+        for i, (a, b) in enumerate(zip(points, points[1:]), start=1):
+            if i in rides:
+                along.append(along[-1])
+                continue
             step = km_between(a[:2], b[:2])
             along.append(along[-1] + step)
             if a[3] and b[3]:
@@ -139,9 +185,11 @@ def main():
         distance = along[-1]
 
         # elevation, lightly smoothed so GPS jitter does not count as climbing
-        raw = [p[2] for p in points]
         window = 5
-        smooth = [sum(raw[max(0, i - window):i + window + 1]) / len(raw[max(0, i - window):i + window + 1]) for i in range(len(raw))]
+        smooth = [p[2] for p in points]
+        for first, stop in parts:
+            raw = smooth[first:stop]
+            smooth[first:stop] = [sum(raw[max(0, i - window):i + window + 1]) / len(raw[max(0, i - window):i + window + 1]) for i in range(len(raw))]
 
         # the profile: elevation at evenly spaced distances
         profile, cursor = [], 0
@@ -153,13 +201,19 @@ def main():
             t = (target - along[cursor]) / span if span else 0
             profile.append(round(smooth[cursor] + (smooth[cursor + 1] - smooth[cursor]) * min(max(t, 0), 1)))
 
-        kept = thin(points)
+        kept = {first + i for first, stop in parts for i in thin(points[first:stop])}
+        for (_, left), (back, _) in zip(parts, parts[1:]):
+            kept |= {left - 1 + i for i in thin(points[left - 1:back + 1])}   # the way of a ride
+        kept = sorted(kept)
+        walked = [e for first, stop in parts for e in smooth[first:stop]]
         line = [[round(points[i][0], 5), round(points[i][1], 5)] for i in kept]
 
         start, end = points[0], points[-1]
         middle = points[len(points) // 2]
         # local date from the longitude (about solar time): good enough to land on the right day
-        when = (start[3] + timedelta(hours=start[0] / 15)) if start[3] else None
+        when = (start[3] + timedelta(hours=start[0] / 15)) if start[3] else file_date(path)
+        if when is None:
+            notes.append(f"no date (no times on the points, none in metadata/time): {file}")
         elapsed = (end[3] - start[3]).total_seconds() if start[3] and end[3] else None
         # every local day the recording touches, for matching photos to it
         days = set()
@@ -175,6 +229,11 @@ def main():
             notes.append(f"not in any country polygon: {file}")
 
         lngs, lats = [p[0] for p in points], [p[1] for p in points]
+        if name in CLIFF_M:
+            up = sum(climb_by_cliff([p[2] for p in points[first:stop]], along[first:stop], CLIFF_M[name]) for first, stop in parts)
+        else:
+            up = sum(climb(smooth[first:stop]) for first, stop in parts)
+
         hikes.append({
             "name": name,
             "kind": kind,
@@ -182,15 +241,17 @@ def main():
             "year": when.year if when else None,
             "country": country,
             "km": round(distance, 1),
-            "up": round(climb(smooth)),
-            "top": round(max(smooth)),
-            "low": round(min(smooth)),
+            "up": round(up),
+            "top": round(max(walked)),
+            "low": round(min(walked)),
             "moving": round(moving / 60) if moving else None,       # minutes
             "elapsed": round(elapsed / 60) if elapsed else None,    # minutes
             "loop": km_between(start[:2], end[:2]) < max(0.3, distance * 0.05),
             "start": [round(start[0], 5), round(start[1], 5)],
             "bbox": [round(min(lngs), 5), round(min(lats), 5), round(max(lngs), 5), round(max(lats), 5)],
             "line": line,
+            # the points of the line that a ride arrives at (left out when there are none, as nearly always)
+            **({"rides": [k for k, i in enumerate(kept) if i in rides]} if rides else {}),
             "profile": profile,
             "photos": [],
             "_file": file,
@@ -212,11 +273,14 @@ def main():
 
     # Photos (added with tools/add_hike_photo.py) go to the hike recorded that day whose route passes
     # nearest. The map only gets how far along the route each was taken, not the position itself.
+    # A photo taken on the trail of a hike but on another day (walking back down the next morning) has
+    # that hike's date as "hike_date" in the list.
     photos_path = os.path.join(ROOT, "jsons", "hike_photos.json")
     photos = load_json("jsons", "hike_photos.json") if os.path.exists(photos_path) else []
     placed = 0
     for photo in sorted(photos, key=lambda p: (p.get("taken") or p["date"], p["img"])):
-        same_day = [h for h in hikes if photo["date"] in h["_days"]]
+        day = photo.get("hike_date") or photo["date"]
+        same_day = [h for h in hikes if day in h["_days"]]
         entry = {"img": photo["img"], "w": photo["w"], "h": photo["h"], "at": None}
         if photo.get("lng") is not None:
             spot = (photo["lng"], photo["lat"])
@@ -227,17 +291,17 @@ def main():
                 if gap <= PHOTO_KM and (best is None or gap < best[0]):
                     best = (gap, hike, k)
             if best is None:
-                notes.append(f"photo not near any hike of {photo['date']}: {photo['img']}")
+                notes.append(f"photo not near any hike of {day}: {photo['img']}")
                 continue
             _, hike, k = best
             run = [0.0]
-            for a, b in zip(hike["line"], hike["line"][1:]):
-                run.append(run[-1] + km_between(a, b))
+            for n, (a, b) in enumerate(zip(hike["line"], hike["line"][1:]), start=1):
+                run.append(run[-1] + (0 if n in hike.get("rides", []) else km_between(a, b)))
             entry["at"] = round(run[k] / run[-1], 4) if run[-1] else 0
         elif len(same_day) == 1:
             hike = same_day[0]
         else:
-            notes.append(f"photo has no position and {len(same_day)} hikes on {photo['date']}: {photo['img']}")
+            notes.append(f"photo has no position and {len(same_day)} hikes on {day}: {photo['img']}")
             continue
         hike["photos"].append(entry)
         placed += 1
