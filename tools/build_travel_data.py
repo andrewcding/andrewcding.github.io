@@ -41,6 +41,8 @@ PHOTO_DIR = os.path.join(ROOT, "imgs", "photo")
 TILE_DIR = os.path.join(OUT, "travel-tiles")
 TILE_SIZE = 192  # px: the grid shows a tile at about 85 px and the hover card at 64 px, doubled for sharp screens
 SNAP_KM = 65     # a photo belongs to the nearest place dot within this distance
+# album credits that call a place something other than its dot's name (for photos with no GPS)
+PLACE_ALIASES = {"new york city": "new york", "antelope canyon": "page"}
 
 
 def load_json(*parts):
@@ -151,7 +153,8 @@ def main():
         approximate = False
         if position is None:
             # no GPS in the file: fall back to the map dot with the same name as the credit
-            place = place_by_name.get(title.split(",")[0].strip().lower())
+            name = title.split(",")[0].strip().lower()
+            place = place_by_name.get(PLACE_ALIASES.get(name, name))
             if place:
                 position, approximate = tuple(place["geometry"]["coordinates"]), True
         if position is None:
@@ -167,7 +170,7 @@ def main():
             notes.append(f"year differs: {photo['img']}  credit says {credit_year}, file says {exif_year}")
             date = None  # trust the credit; the file date is probably an edit/export date
         if approximate:
-            notes.append(f"approximate position (no GPS, used the '{title.split(',')[0]}' dot): {photo['img']}")
+            notes.append(f"approximate position (no GPS, used the '{place['properties']['PlaceName']}' dot): {photo['img']}")
         near_home = [p["properties"]["PlaceName"] for p in lived if km_between(position, p["geometry"]["coordinates"]) < 15]
         if near_home and not approximate:
             notes.append(f"taken within 15 km of somewhere you lived ({near_home[0]}): {photo['img']}  {credit}")
