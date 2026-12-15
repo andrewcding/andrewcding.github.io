@@ -441,7 +441,7 @@ function createMap(settings) {
         const { on, label: says } = own || { on: spinEnabled, label: spinEnabled ? 'Pause the globe' : 'Spin the globe' };
         playButton.setAttribute('aria-pressed', String(on));
         playButton.setAttribute('aria-label', says);
-        if (settings.playState) playButton.title = says;   // it does two things there: say which
+        playButton.title = says;   // the hover text says what a press does, on either map
         document.getElementById('spin-icon').setAttribute('d', on ? 'M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z' : 'M4 2.5v11l9-5.5z');
     }
 

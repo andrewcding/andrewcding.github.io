@@ -1,26 +1,31 @@
-// EXPERIMENT: the travel map and the hiking map as two modes of one map (explore.html; nothing links to it yet).
+// The travel map and the hiking map as two modes of one map. travel.html and hiking.html are the same page,
+// each opening on its own map; "travel" and "hiking" in the menu swap between the two, the camera staying
+// where it is, and the address follows.
 //
-// travel.js and hiking.js run here exactly as they do on their own pages. Each asks createMap() for a map
-// and gets this page's one map; what that map then reports (a click, a hover, the panel closing...) goes
-// to whichever of the two is showing. Swapping hides one's layers and footer and shows the other's, and
-// the camera stays where it is. (They load as modules, so that what they both define, like showCountry(),
-// does not collide.)
+// travel.js and hiking.js know nothing of each other or of this. Each asks createMap() for a map and gets
+// this page's one map; what that map then reports (a click, a hover, the panel closing...) goes to whichever
+// of the two is showing. Swapping hides one's layers and footer and shows the other's. The page loads its
+// own map's data and script; the other's follow once it is up, so that opening the page costs no more than
+// one map. (They load as modules, so that what they both define, like showCountry(), does not collide.)
 
-const NAMES = ['travel', 'hiking'];            // in the order explore.html loads their scripts
+const NAMES = ['travel', 'hiking'];
 const NORTH_UP_ZOOM = 9;                       // zoomed out past this, the map turns north-up and flat: see "north up again"
 
 const modes = {};                              // name -> the settings its script gave createMap()
 const layersOf = { travel: [], hiking: [] };   // name -> [{ id, visibility }], as it was when last showing
-let showing = modeInAddress() || 'travel';
+const first = document.body.dataset.mode;      // the map the page opens on, and whose script it loads itself
+const second = NAMES.find((name) => name !== first);
+const inPlace = {};                            // name -> its layers are on the map
+let showing = first;
 let view = null;                               // the hiking map's zoom, tilt and heading when it was left...
 let turning = false;                           // ...while the map is on its way to or from there
 let rest = null;                               // where the travel map came to rest after a swap
 let wanted = null;                             // the mode asked for while the map was still loading
 
-// which map the address asks for: /travel or /hiking (or #travel, #hiking on explore.html)
+// which map the address asks for: /travel or /hiking
 function modeInAddress() {
     const page = location.pathname.split('/').pop().replace(/\.html$/, '');
-    return NAMES.find((name) => name === page || `#${name}` === location.hash) || null;
+    return NAMES.find((name) => name === page) || null;
 }
 
 const now = () => modes[showing] || {};       // ({}: its script has not run yet)
@@ -31,7 +36,8 @@ const land = (name) => (modes[name] ? modes[name].land : Object.keys((name === '
 
 // ---------- the one map ----------
 
-const bothLoaded = new Promise((done) => document.addEventListener('DOMContentLoaded', done, { once: true }));
+// by then the page's own map script has run (scripts that wait for the page all run before this event)
+const pageLoaded = new Promise((done) => document.addEventListener('DOMContentLoaded', done, { once: true }));
 
 const settings = {
     center: showing === 'travel' ? [0, 20] : [100, 45],   // where each starts on its own page
@@ -45,9 +51,12 @@ const settings = {
         // 3D ground can ever be drawn in that frame, from the zoom limit the map has then, and keeps it:
         // drawn with travel's 9, the hiking map's 3D mountains would stay as coarse as at zoom 9.
         map.once('render', limitZoom);
-        drawCountries();   // as the showing script has them, now that it has run
-        for (const name of NAMES) if (modes[name].ready) modes[name].ready();
-        for (const name of NAMES) if (name !== showing) hideLayers(name);
+        drawCountries();   // as the page's map script has them, now that it has run
+        if (modes[first].ready) modes[first].ready();
+        // the other map once this one is drawn with all its tiles, or after a moment if that takes long
+        const drawn = () => { if (map.loaded()) { map.off('render', drawn); loadSecond(); } };
+        map.on('render', drawn);
+        setTimeout(() => { map.off('render', drawn); loadSecond(); }, 3000);
         if (wanted) swapTo(wanted);
     },
     get floating() { return now().floating || '.wordmark'; },
@@ -62,23 +71,60 @@ const { map } = shared;
 // travel.js frames a country no closer than its own map goes, which is not as close as this one does
 map.getMaxZoom = () => now().maxZoom;
 
+// what each map script gets from createMap(): the one map, which is ready for it once its own layers are on it
+let loading = first;   // the script about to ask
 window.createMap = (settings) => {
-    const name = NAMES.find((n) => !modes[n]);
+    const name = loading;
     modes[name] = settings;
-    mountFoot(name);   // the script is about to fill in its own footer
-    return shared;
-};
-
-async function addLayers() {
-    await bothLoaded;
-    mountFoot(showing);
-    for (const name of NAMES) {
-        const before = new Set(map.getStyle().layers.map((layer) => layer.id));
-        await modes[name].layers(map);
-        layersOf[name] = map.getStyle().layers
-            .filter((layer) => !before.has(layer.id))
-            .map(({ id }) => ({ id, visibility: 'visible' }));
+    if (name === first) {
+        mountFoot(name);   // the script is about to fill in its own footer
+    } else {
+        // it fills in its footer as it runs, while the other map's footer stays up: its own goes, out of
+        // sight, where it finds it first
+        footHolder.append(...footOf[name]);
+        document.body.prepend(footHolder);
     }
+    return { ...shared, isReady: () => shared.isReady() && Boolean(inPlace[name]) };
+};
+const footHolder = el('div', { hidden: true });
+
+// the page's own map's layers, as the map is being made
+async function addLayers() {
+    await pageLoaded;
+    await placeLayers(first);
+}
+
+async function placeLayers(name) {
+    const before = new Set(map.getStyle().layers.map((layer) => layer.id));
+    await modes[name].layers(map);
+    layersOf[name] = map.getStyle().layers
+        .filter((layer) => !before.has(layer.id))
+        .map(({ id }) => ({ id, visibility: 'visible' }));
+    inPlace[name] = true;
+}
+
+// The other map: its data, then its script, then its layers, hidden. Both scripts add all their layers at
+// once (travel.js after its places have arrived), so none of them is ever drawn before it is hidden.
+let secondLoading = null;
+function loadSecond() {
+    if (!secondLoading) {
+        secondLoading = (async () => {
+            await new Promise((done, failed) => {
+                document.head.append(el('script', { src: `${second}-data.js`, onload: done, onerror: failed }));
+            });
+            loading = second;
+            await import(`./${second}.js`);
+            footHolder.remove();
+            await placeLayers(second);
+            if (modes[second].ready) modes[second].ready();
+            hideLayers(second);
+            if (wanted) swapTo(wanted);
+        })().catch((error) => {
+            secondLoading = null;   // asked for again by the next swap
+            console.error(error);
+        });
+    }
+    return secondLoading;
 }
 
 
@@ -102,8 +148,14 @@ function drawCountries() {
 }
 
 function swapTo(name) {
-    if (!shared.isReady()) { wanted = name; return; }
+    wanted = null;
     if (name === showing) return;
+    // a map not there yet shows as soon as it is
+    if (!shared.isReady() || !inPlace[name]) {
+        wanted = name;
+        if (shared.isReady()) loadSecond();
+        return;
+    }
     // swapped again before it got there, the hiking map still has the view it was going back to
     if (name === 'travel' && !turning) view = { zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
     const unmoved = turning || (rest && isAt(rest));
@@ -118,7 +170,6 @@ function swapTo(name) {
     drawCountries();
     mountFoot(name);
     drawMenu();
-    document.getElementById('spin').title = '';   // only the hiking map gives it one
     shared.drawPlayButton();
     shared.tintFloating();
 
@@ -213,7 +264,7 @@ const footOf = {
 function mountFoot(name) {
     for (const part of NAMES.flatMap((n) => footOf[n])) part.remove();
     foot.prepend(...footOf[name]);
-    document.body.dataset.mode = name;   // explore.html's styles go by this
+    document.body.dataset.mode = name;   // travel.css and hiking.css go by this
     foot.classList.remove('stacked', 'wrapped');
     if (modes[name].layFoot && shared.isReady()) modes[name].layFoot();
 }
@@ -241,4 +292,4 @@ for (const link of links) {
 window.addEventListener('popstate', () => swapTo(modeInAddress() || 'travel'));
 drawMenu();
 allowTurning(showing === 'hiking');
-bothLoaded.then(() => { if (showing === 'travel') turnTo({ zoom: map.getZoom(), pitch: 0, bearing: 0 }); });
+pageLoaded.then(() => { if (showing === 'travel') turnTo({ zoom: map.getZoom(), pitch: 0, bearing: 0 }); });

@@ -1,6 +1,6 @@
 /* What the travel map and the hiking map share: the frame (a map that fills the window, with the header,
    the stats and the buttons floating over it), the side panel, the large photo and the hover cards.
-   map.js is the script that goes with it. Each page adds its own rules in its own <style>. */
+   map.js is the script that goes with it. travel.css and hiking.css add what only one of the two has. */
 
 /* The map fills the whole window; the header and the controls float over it with no bars. Clicks and
    drags between them go through to the map. */

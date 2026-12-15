@@ -14,123 +14,19 @@
     <link href="https://api.mapbox.com/mapbox-gl-js/v2.13.0/mapbox-gl.css" rel="stylesheet">
     <link rel="stylesheet" href="site.css">
     <link rel="stylesheet" href="map.css">
+    <link rel="stylesheet" href="travel.css">
+    <link rel="stylesheet" href="hiking.css">
     <!-- None of these holds the page up, and they run in this order. map.js comes before Mapbox's own
-         script on purpose: it asks for the base map's style at once, while that script is still downloading. -->
+         script on purpose: it asks for the base map's style at once, while that script is still downloading.
+         This page holds the travel map and the hiking map, and opens on the travel map: explore.js loads the
+         hiking map's data and script once this one is up (hiking.html is the same page, opening on the other). -->
     <script defer src="map.js"></script>
     <script defer src="https://api.mapbox.com/mapbox-gl-js/v2.13.0/mapbox-gl.js"></script>
     <script defer src="travel-data.js"></script>
-    <script defer src="travel.js"></script>
-
-    <style>
-        /* What only the travel map has: the stats' cards, a country's list of places and a place's hover card.
-           The frame, the panel, the large photo and the hover labels are in map.css, shared with the hiking map. */
-
-        .stats { position: relative; }   /* the cards below open from it */
-
-        /* "countries" and "lived" are dotted-underlined: hovering (or tapping) one opens a card above the
-           stats, the list of countries or the places lived in, in order */
-        .stats > .has-tip {
-            display: inline-block;
-            pointer-events: auto;
-            cursor: pointer;
-            text-decoration: underline dotted var(--line);
-            text-underline-offset: 4px;
-        }
-
-        .stats > .has-tip[aria-pressed="true"] { text-decoration-style: solid; text-decoration-color: var(--muted); }
-        .stats > .has-tip:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 2px; }
-
-        .stats > .tip {
-            position: absolute;
-            left: 0;
-            bottom: calc(100% + 46px);   /* above the Mapbox logo, which stays in view */
-            width: max-content;
-            max-width: min(720px, 100%);
-            padding: 9px 14px 11px;
-            border: 1px solid rgba(230, 230, 230, 0.13);
-            border-radius: 4px;
-            background: #29292f;
-            color: #e6e6e6;
-            font-size: 14px;
-            line-height: 1.55;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-            opacity: 0;
-            visibility: hidden;
-            transform: translateY(4px);
-            transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
-            pointer-events: none;
-        }
-
-        .has-tip:focus-visible + .tip, .has-tip[aria-pressed="true"] + .tip { opacity: 1; visibility: visible; transform: none; }
-
-        .tip-kicker { display: block; font-size: 12.5px; color: #949794; }
-
-        /* the places of a country, in its panel */
-        .place-list { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14.5px; }
-        .place-list .textlink { color: var(--text); }
-
-        /* the card a hovered place shows: its name, a line about it and its first photos. It stays on the
-           place's dot instead of following the pointer */
-        .peek { padding: 3px 0 4px; animation: card-in 0.16s ease-out; }
-
-        .peek-name { display: block; font-size: 15px; font-weight: 400; }
-
-        .peek-meta { display: block; margin-top: 2px; font-size: 12.5px; color: #949794; }
-
-        .peek-photos { display: flex; gap: 4px; margin-top: 10px; }
-
-        @keyframes card-in { from { opacity: 0; transform: translateY(3px); } }
-
-        .peek-photo {
-            position: relative;
-            flex: none;
-            width: 64px;
-            height: 64px;
-            border-radius: 2px;
-            overflow: hidden;
-            background: #323239;
-            animation: peek-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-        }
-
-        /* each photo arrives a moment after its tile: it fades in over the tile's own grey */
-        .peek-photo img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.22s; }
-        .peek-photo img.in { opacity: 1; }
-        .peek-photo:nth-child(2) { animation-delay: 0.04s; }
-        .peek-photo:nth-child(3) { animation-delay: 0.08s; }
-        .peek-photo:nth-child(4) { animation-delay: 0.12s; }
-
-        @keyframes peek-in { from { opacity: 0; transform: translateY(6px) scale(0.86); } }
-
-        @media (prefers-reduced-motion: reduce) {
-            .peek, .peek-photo { animation: none; }
-            .peek-photo img { transition: none; }
-        }
-
-        .peek-more {
-            position: absolute;
-            inset: 0;
-            display: grid;
-            place-items: center;
-            background: rgba(41, 41, 47, 0.62);
-            color: #e6e6e6;
-            font-size: 14px;
-            font-weight: 400;
-        }
-
-        /* Hover styles only where the pointer can hover: after a tap on a phone nothing stays lit. */
-        @media (hover: hover) {
-            .place-list .textlink:hover { color: var(--muted); }
-            .has-tip:hover + .tip { opacity: 1; visibility: visible; transform: none; }
-        }
-
-        @media (max-width: 700px) {
-            /* the stats get the bottom line to themselves; the buttons move up beside the Mapbox logo */
-            .map-foot { grid-template-columns: 1fr; }
-            .controls { position: absolute; right: calc(var(--pad) - 12px); bottom: calc(100% - 9px); gap: 0; }
-        }
-    </style>
+    <script type="module" src="explore.js"></script>
+    <script type="module" src="travel.js"></script>
 </head>
-<body class="map-page">
+<body class="map-page" data-mode="travel">
     <header class="site-header">
         <a class="wordmark" href="./">Andrew<br>Ding.</a>
         <nav class="site-nav" aria-label="Site">
@@ -139,8 +35,8 @@
             <a href="achievements">achievements</a>
             <a href="maps">maps</a>
             <a class="gap" href="photo">photo</a>
-            <a href="travel" aria-current="page">travel</a>
-            <a href="hiking">hiking</a>
+            <a href="travel" data-to="travel" aria-current="page">travel</a>
+            <a href="hiking" data-to="hiking">hiking</a>
             <a href="pdfs/resume.pdf" target="_blank" rel="noopener">resume</a>
         </nav>
         <div class="icons">
@@ -171,11 +67,11 @@
     </dialog>
 
     <div class="map-foot">
-        <p class="stats" id="stats"></p>
         <div class="controls">
+            <button id="tilt" aria-label="Tilt the map to see the terrain in 3D" aria-pressed="false" title="3D terrain (or drag with the right mouse button)">3D</button>
             <button id="zoom-out" aria-label="Zoom out">−</button>
             <button id="zoom-in" aria-label="Zoom in">+</button>
-            <button id="spin" aria-label="Spin the globe" aria-pressed="false">
+            <button id="spin" aria-label="Spin the globe" title="Spin the globe" aria-pressed="false">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path id="spin-icon" d="M4 2.5v11l9-5.5z"/></svg>
             </button>
         </div>
