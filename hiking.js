@@ -486,15 +486,17 @@ function frame(bboxes, maxZoom, panelOpen = true) {
         camera = null;   // no room left to frame anything in: the map has made way for the panel, and stays
     }
     if (!camera) return;
-    // fly over flat ground: the terrain rises again on landing if the map is tilted (see syncRelief)
-    flying = true;
-    syncRelief();
     // Somewhere on screen at about this zoom: glide straight there. Anything else is flown: across, that
     // zooms out and back in, because a straight line would ask for every tile along the way; and down
     // from a dot, it keeps the hike in view as it grows, where a glide swings it far off the screen and
     // back. A flight takes longer the more it zooms, so it never rushes at the ground.
     const far = !map.getBounds().contains(camera.center);
     const levels = Math.abs(camera.zoom - map.getZoom());
+    // Terrain already up stays up for a hike in view: the ground there is loaded. Off across the world,
+    // or with the terrain not up yet, it goes over flat ground and rises on landing if the map is tilted
+    // (see syncRelief).
+    flying = far || relief !== 'on';
+    syncRelief();
     if (far || levels > 1.5) {
         map.flyTo({ ...camera, duration: Math.min(3400, Math.max(far ? 2600 : 1400, 900 + 240 * levels)), easing: softly });
     } else {
@@ -602,11 +604,13 @@ function profileChart(hike) {
     moveCursor = show;
 
     function track(event) {
+        // while the hike plays, the pointer passing over the profile leaves the dot alone: only a press moves it
+        if (playing && event.type === 'pointermove' && !event.buttons) return;
         const box = chart.getBoundingClientRect();
         const share = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1);
         show(share);
         setCursor(pointAlong(hike, share));
-        if (playShare !== null) playShare = share;   // mid-playback, this scrubs
+        if (playShare !== null) playShare = share;   // a press mid-playback scrubs; paused, the dot waits here
     }
     chart.addEventListener('pointermove', track);
     chart.addEventListener('pointerdown', track);
@@ -964,14 +968,15 @@ function pointerMoved(e) {
     const live = Boolean(hit);   // far out, every country shows its name
     map.getCanvas().style.cursor = hit && (!isCountry(hit) || countryLive(hit)) ? 'pointer' : '';
 
-    // over the open hike's route: the elevation profile follows along
+    // over the open hike's route: the elevation profile follows along, unless the hike is playing (a
+    // pointer passing over the route then leaves the playing dot where it is)
     const onOpen = hit && !isCountry(hit) && !hit.properties.cluster && hit.properties.i === openHike && hit.layer.id === 'hike-hit';
-    if (moveCursor && openHike !== null) {
+    if (moveCursor && openHike !== null && !playing) {
         if (onOpen) {
             const share = shareNear(HIKES[openHike], e.lngLat);
             showAt(share);
-            if (playShare !== null) playShare = share;   // mid-playback, this scrubs
-        } else if (!playing) {
+            if (playShare !== null) playShare = share;   // paused: playing goes on from here
+        } else {
             showAt(playShare);   // back to the playback dot, or nothing
         }
     }

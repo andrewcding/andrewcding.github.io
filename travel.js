@@ -10,6 +10,13 @@
 const T = window.TRAVEL;
 const PHOTOS = T.photos;
 const VISITED = T.countries;   // ISO code -> name, of the countries visited
+// Hong Kong and Macau have shapes of their own in Mapbox's country boundaries. Here they are part of
+// China: coloured in, lit up, named and opened with it (their places are China's already), and never
+// counted as countries of their own.
+const PART_OF = { HK: 'CN', MO: 'CN' };
+const visitedCode = (iso) => (iso in VISITED ? iso : PART_OF[iso] in VISITED ? PART_OF[iso] : null);
+// the shapes coloured in as one visited country: its own and those of the parts that go with it
+const shapesOf = (code) => [code, ...Object.keys(PART_OF).filter((part) => PART_OF[part] === code)];
 
 const {
     map, isReady, countryFeature, countryAt, cameraPadding, openPanel, closePanel, thumbGrid,
@@ -18,7 +25,7 @@ const {
     center: [0, 20],
     maxZoom: 9,
     maxPitch: 0,   // always seen from straight above: a right-drag turns the globe but never tilts it
-    land: Object.keys(VISITED),
+    land: Object.keys(VISITED).flatMap(shapesOf),
     floating: '.wordmark, .site-nav a, .icons a, #stats > span:not(.tip), .controls button',
     popupMaxWidth: 'none',
     layers: addLayers,
@@ -379,8 +386,8 @@ function mapClicked(e) {
 
     if (hit.layer.id === 'places_visited') {
         showPlace(hit.id);
-    } else if (hit.properties.iso_3166_1 in VISITED) {
-        showCountry(VISITED[hit.properties.iso_3166_1], e.lngLat.toArray());
+    } else if (visitedCode(hit.properties.iso_3166_1)) {
+        showCountry(VISITED[visitedCode(hit.properties.iso_3166_1)], e.lngLat.toArray());
     } else {
         closePanel();
     }
@@ -441,7 +448,7 @@ function hoverEnded() {
 function hover(e) {
     const hit = topHit(e.point);
     // a hand only over what a click opens: a place, or a country that was visited
-    const opens = hit && (hit.layer.id === 'places_visited' || hit.properties.iso_3166_1 in VISITED);
+    const opens = hit && (hit.layer.id === 'places_visited' || visitedCode(hit.properties.iso_3166_1));
     map.getCanvas().style.cursor = opens ? 'pointer' : '';
     if (!hit) {
         clearHover();
@@ -453,9 +460,11 @@ function hover(e) {
         card(hit.id, place.geometry.coordinates, () => placePeek(place), 12);
     } else {
         setLivedHover(null);
-        setHovered([countryFeature(hit.id)]);
-        // a country's name follows the pointer
-        label('map_label', VISITED[hit.properties.iso_3166_1] || hit.properties.name_en, e.lngLat, 12);
+        // a visited country lights up whole, with the parts that open it (China with Hong Kong and Macau)
+        const code = visitedCode(hit.properties.iso_3166_1);
+        setHovered((code ? shapesOf(code) : [hit.id]).map(countryFeature));
+        // a country's name follows the pointer (China's over Hong Kong and Macau)
+        label('map_label', VISITED[code] || hit.properties.name_en, e.lngLat, 12);
     }
 }
 
