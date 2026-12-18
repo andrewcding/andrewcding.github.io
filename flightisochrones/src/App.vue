@@ -8,6 +8,9 @@ import AttributionModal from './components/AttributionModal.vue';
 // Import .css file for Mapbox styling
 import 'mapbox-gl/dist/mapbox-gl.css';
 
+// Phone layout: the sidebar is a sheet along the bottom of the screen
+import { phone, sidebarPadding, sheetCover } from './layout.js';
+
 export default {
   components: {
     Map,
@@ -30,6 +33,21 @@ export default {
     showWind: false,
     compareDirections: false,
   }),
+  mounted() {
+    // Follow the height of the sheet on a phone, and the switch between the phone and the computer layout
+    // (a phone turned sideways, a window made narrow)
+    this.sheetObserver = new ResizeObserver(() => {
+      if (phone.matches) {
+        this.coverMap();
+      }
+    });
+    this.sheetObserver.observe(document.getElementById('sidebar'));
+    phone.addEventListener('change', this.switchLayout);
+  },
+  unmounted() {
+    this.sheetObserver.disconnect();
+    phone.removeEventListener('change', this.switchLayout);
+  },
   methods: {
     // Reset variables when map is reset
     resetMap() {
@@ -50,18 +68,11 @@ export default {
       // Shift map over when sidebar is opened / closed to ensure it is always in the middle of the map
       const map = this.$refs.mapComponent.map;
       
-      if (map) {
-        
-        let padding;
+      // (on a phone the map is not padded: it slides up from under the sheet, see coverMap)
+      if (map && !phone.matches) {
         
         // Decide the padding based on sidebar and table state
-        if (this.sidebarVisible && this.showTable) {
-          padding = { left: 500 }; // Table open
-        } else if (this.sidebarVisible) {
-          padding = { left: 300 }; // Only sidebar open
-        } else {
-          padding = { left: 0 }; // Sidebar closed
-        }
+        const padding = sidebarPadding({ visible: this.sidebarVisible, table: this.showTable });
         
         // Animate globe movement
         map.easeTo({
@@ -69,6 +80,31 @@ export default {
           duration: 600 
         });
       }
+
+      this.coverMap();
+    },
+
+    // On a phone the sheet changes height with what is in it (the intro, the controls, the table), and it
+    // can be put away. Tell the stylesheets how much of the bottom of the screen it covers: the map slides
+    // up by half of that, which keeps the globe in the middle of what is left, and the Mapbox logo and
+    // credits sit just above the sheet (Map.vue).
+    coverMap() {
+      const covered = sheetCover({ visible: this.sidebarVisible });
+      document.documentElement.style.setProperty('--sheet', `${covered}px`);
+    },
+
+    // Between the phone and the computer layout (a phone turned sideways, a window made narrow): the
+    // computer layout pads the map for the sidebar, the phone layout does not
+    switchLayout() {
+      const map = this.$refs.mapComponent.map;
+
+      if (map) {
+        map.easeTo({
+          padding: sidebarPadding({ visible: this.sidebarVisible, table: this.showTable }),
+          duration: 300
+        });
+      }
+      this.coverMap();
     },
 
     // Change header for when airport is selected
@@ -161,6 +197,7 @@ export default {
     @trigger-animation="onAnimateRoutes"
     @reset-map="resetMap"
     @update-show-table="handleShowTableUpdate"
+    @toggle-sidebar="toggleSidebar"
     @show-attribution="showAttributionModal = true"
     />
     <AttributionModal 
@@ -176,6 +213,7 @@ export default {
   position: relative;
   overflow-y: hidden;
   height: 100vh; /* Ensure layout spans full height */
+  height: 100dvh; /* On a phone: the height that is left once the browser's own bars are up */
 }
 
 #toggle-sidebar {
@@ -210,5 +248,17 @@ export default {
   left: 0;
   width: 100%;
   height: 100%;
+}
+
+/* On a phone the sidebar is a sheet along the bottom with its own button to put it away (Sidebar.vue) */
+@media (max-width: 700px) {
+  #toggle-sidebar {
+    display: none;
+  }
+
+  /* (what shows under the sheet below the map, which has slid up: see Map.vue) */
+  #layout {
+    background-color: #0a0a0a;
+  }
 }
 </style>

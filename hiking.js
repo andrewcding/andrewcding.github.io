@@ -6,7 +6,7 @@
 //     table of every hike that can be ranked by any column
 //   - a year filter
 // Zoomed in, the land gains hillshade and contours so a route has some ground under it, and tilting
-// the map (right-drag, or the 3D button) raises the ground into real 3D terrain.
+// the map (right-drag, two fingers, or the 3D button) raises the ground into real 3D terrain.
 // The globe, the panel, the large photo, the hover plumbing, the spin and the floating header are map.js's,
 // shared with the travel map; this file is what only the hiking map has.
 
@@ -1055,7 +1055,7 @@ function togglePlay() {
 
 // ---------- 3D terrain ----------
 
-// The ground is only 3D while the map is tilted (right-drag, or the 3D button). Looking
+// The ground is only 3D while the map is tilted (right-drag, two fingers, or the 3D button). Looking
 // straight down there is no terrain at all, which is the fast way for Mapbox to draw a map, and it keeps
 // the fit of a hike exact. Flying to a hike also happens over flat ground, with the terrain rising on
 // landing.

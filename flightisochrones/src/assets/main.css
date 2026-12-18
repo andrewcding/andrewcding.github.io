@@ -3,8 +3,16 @@
 #app {
   display: flex;
   height: 100vh;
+  height: 100dvh; /* On a phone: the height that is left once the browser's own bars are up */
   padding: 0;
   flex: 1;
+}
+
+/* Two fingers zoom the map and never the page. A pinch that starts on the sidebar or on a legend would
+   otherwise zoom the whole page, and leave it that way. One finger still scrolls the sidebar. */
+html,
+body {
+  touch-action: pan-x pan-y;
 }
 
 a,
@@ -29,6 +37,7 @@ a,
   #app {
     display: flex;
     height: 100vh;
+    height: 100dvh;
     padding: 0;
     flex: 1;
   }

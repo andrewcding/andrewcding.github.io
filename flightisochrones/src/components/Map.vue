@@ -4,8 +4,10 @@
         </div>
         
         <!-- Airport legend -->
-        <div id="airport-legend" class="map-legend" v-if="showAirportLegend">
-            <h3>Legend</h3>
+        <!-- (On a phone a legend is folded away until its title is tapped: see toggleLegend) -->
+        <div id="airport-legend" class="map-legend" :class="{ folded: !legendOpen }" v-if="showAirportLegend">
+            <h3 class="legend-title" @click="toggleLegend">Legend <span class="legend-fold">{{ legendOpen ? '▾' : '▸' }}</span></h3>
+            <div class="legend-body" v-show="legendOpen">
             <hr style="margin-top: 0px; margin-bottom: 10px;">
             <div class="legend-item">
                 <div class="legend-symbol" style="width: 14px; height: 14px;">
@@ -25,11 +27,13 @@
                 </div>
                 <span class="legend-label-airport">200 direct flights</span>
             </div>
+            </div>
         </div>
         
         <!-- Legend for the direction comparison, the route symbology and the wind -->
-        <div id="route-legend" class="map-legend" v-if="compareDirections || showRouteLegend || showWind">
-            <h3>Legend</h3>
+        <div id="route-legend" class="map-legend" :class="{ folded: !legendOpen }" v-if="compareDirections || showRouteLegend || showWind">
+            <h3 class="legend-title" @click="toggleLegend">Legend <span class="legend-fold">{{ legendOpen ? '▾' : '▸' }}</span></h3>
+            <div class="legend-body" v-show="legendOpen">
             <hr style="margin-top: 0px; margin-bottom: 10px;">
 
             <!-- Outbound / Inbound Legend -->
@@ -100,6 +104,7 @@
                 <span>150</span>
             </div>
             </div>
+            </div>
         </div>
     </div>
 </template>
@@ -108,6 +113,8 @@
 // Import libraries
 import mapboxgl from 'mapbox-gl';
 import * as turf from '@turf/turf';
+// Phone layout (the sidebar is a sheet along the bottom of the screen), and fingers instead of a mouse
+import { phone, finger, sidebarPadding, phoneStartZoom } from '../layout.js';
 mapboxgl.accessToken = "pk.eyJ1IjoiYW5kd29vIiwiYSI6ImNrMjlnYnNkdTEwMHozaG5wamJvZHJyangifQ.6M4eeri_Ubmo7NedQT7NuQ";
 
 // Wind speed classes for the wind lines and the wind legend: slowest speed in km/h, colour (red, green, blue)
@@ -184,6 +191,7 @@ export default {
     
     data: () => ({ map: null,
         showAirportLegend: true, // Control airport legend visibility
+        legendOpen: !phone.matches, // A phone has little room: there the legends start folded away
         geojsonSubset: null, // Store currently filtered routes
     }),
     
@@ -193,13 +201,15 @@ export default {
             projection: 'globe',
             style: 'mapbox://styles/mapbox/dark-v10',
             center: [-71.224518, 42.213995],
-            zoom: 1.7,
-            minZoom: 1.5,
+            // A phone starts and goes further out, so that the whole globe fits above the sheet
+            zoom: phone.matches ? phoneStartZoom() : 1.7,
+            minZoom: phone.matches ? 0.5 : 1.5,
         });
         
         map.on('style.load', () => {
             
-            map.setPadding({left: 300})
+            // Keep the globe clear of the sidebar (a phone does that without padding: see --sheet below)
+            map.setPadding(sidebarPadding())
             
             map.getStyle().layers.forEach((layer) => {
                 if (layer.type === 'symbol') {
@@ -347,6 +357,20 @@ export default {
                 }
             });
             
+            // A finger is less exact than a mouse: on a touch screen an airport is picked by tapping
+            // anywhere in a larger circle around it, which is not drawn
+            if (finger.matches) {
+                map.addLayer({
+                    id: 'airport-hit',
+                    type: 'circle',
+                    source: 'airports',
+                    paint: {
+                        'circle-radius': 22,
+                        'circle-opacity': 0
+                    }
+                });
+            }
+
             // Make airport symbols and label bigger on hover
             map.on('mouseenter', 'airport-points', (e) => {
                 
@@ -432,17 +456,22 @@ export default {
             });
         });
         
-        // Handle selection of airport
-        map.on('click', 'airport-points', (e) => {
+        // Handle selection of airport (with a finger: of the airports within reach of the tap, the nearest)
+        map.on('click', finger.matches ? 'airport-hit' : 'airport-points', (e) => {
             
+            const distanceToClick = (feature) => map.project(feature.geometry.coordinates).dist(e.point);
+            const airport = finger.matches
+            ? e.features.reduce((nearest, feature) => distanceToClick(feature) < distanceToClick(nearest) ? feature : nearest)
+            : e.features[0];
+
             // Get the Airport_Code of the clicked point
-            const airportCode = e.features[0].properties.Airport_Code;
+            const airportCode = airport.properties.Airport_Code;
             
             // Emit details to App to change header on Sidebar
             this.$emit('select-airport', {
                 selected: true,
                 airportCode: airportCode,
-                airportName: e.features[0].properties.Name
+                airportName: airport.properties.Name
             });
             
             // Hide the airport legend and points
@@ -451,6 +480,9 @@ export default {
             map.setLayoutProperty('airport-points', 'visibility', 'none');
             map.setLayoutProperty('airport-icon', 'visibility', 'none');
             map.setLayoutProperty('airport-labels', 'visibility', 'none');
+            if (map.getLayer('airport-hit')) {
+                map.setLayoutProperty('airport-hit', 'visibility', 'none');
+            }
             
             // Get URLs for the GeoJSON data for selected airport
             const routesURL = `https://raw.githubusercontent.com/andrewcding/GeoJSON-Data/refs/heads/main/Airport%20Isochrones/${airportCode}_lines_reduced.geojson`;
@@ -541,20 +573,20 @@ export default {
                 // Track the feature currently hovered
                 let hoveredRouteId = null;
                 
-                // Mouse enter event for highlighting the route (uses routes-hover because it is wider)
-                map.on('mouseenter', 'routes-hover', (e) => {
+                // Highlight a route and show its popup (the mouse over it, or a finger tapping it)
+                const showRoute = (route, lngLat) => {
                     // Change the cursor to a pointer
                     map.getCanvas().style.cursor = 'pointer';
                     
                     // Get the feature ID of the hovered route
-                    if (e.features.length > 0) {
+                    if (route) {
                         if (hoveredRouteId !== null) {
                             map.setFeatureState(
                             { source: 'routes', id: hoveredRouteId },
                             { hover: false }
                             );
                         }
-                        hoveredRouteId = e.features[0].id;
+                        hoveredRouteId = route.id;
                         
                         // Set the hover state for the route
                         map.setFeatureState(
@@ -563,7 +595,7 @@ export default {
                         );
                         
                         // Create a popup with relevant information
-                        const properties = e.features[0].properties;
+                        const properties = route.properties;
                         
                         // Determine the correct duration to display
                         const isDeparting = this.map.getLayoutProperty('arriving-isochrones', 'visibility') === 'none';
@@ -679,14 +711,17 @@ export default {
                             closeButton: false,
                             closeOnClick: false
                         })
-                        .setLngLat(e.lngLat)
+                        .setLngLat(lngLat)
                         .setHTML(popupContent)
                         .addTo(map);
                     }
-                });
+                };
+
+                // Mouse enter event for highlighting the route (uses routes-hover because it is wider)
+                map.on('mouseenter', 'routes-hover', (e) => showRoute(e.features[0], e.lngLat));
                 
-                // Mouse leave event to remove highlighting
-                map.on('mouseleave', 'routes-hover', () => {
+                // Remove the highlighting and the popup
+                const hideRoute = () => {
                     if (hoveredRouteId !== null) {
                         map.setFeatureState(
                         { source: 'routes', id: hoveredRouteId },
@@ -703,7 +738,30 @@ export default {
                         window.currentPopup.remove();
                         window.currentPopup = null;
                     }
-                });
+                };
+
+                // Mouse leave event to remove highlighting
+                map.on('mouseleave', 'routes-hover', hideRoute);
+
+                // A finger does not hover, and is less exact than a mouse: on a touch screen a tap shows the
+                // popup of the route nearest to it (looked for a little further out each time, up to 18
+                // pixels away), and a tap away from every route takes the popup away
+                if (finger.matches) {
+                    map.on('click', (e) => {
+                        let route = null;
+                        for (let reach = 2; reach <= 18 && !route && map.getLayer('routes'); reach += 4) {
+                            route = map.queryRenderedFeatures(
+                            [[e.point.x - reach, e.point.y - reach], [e.point.x + reach, e.point.y + reach]],
+                            { layers: ['routes'] }
+                            )[0];
+                        }
+                        if (route) {
+                            showRoute(route, e.lngLat);
+                        } else {
+                            hideRoute();
+                        }
+                    });
+                }
             })
             .catch((error) => console.error('Error fetching GeoJSON:', error));
             
@@ -946,6 +1004,13 @@ unmounted() {
 },
 
 methods: {
+    // On a phone a tap on the title of a legend folds it away or opens it (on a computer it is always open)
+    toggleLegend() {
+        if (phone.matches) {
+            this.legendOpen = !this.legendOpen;
+        }
+    },
+
     // Draw the streak image of one wind speed class. The streak fades in from its tail to its head,
     // and offset (0 to 1) moves it along the image.
     drawWindStreak(windClass, offset) {
@@ -1009,6 +1074,9 @@ methods: {
         this.map.setLayoutProperty('airport-points', 'visibility', 'visible');
         this.map.setLayoutProperty('airport-icon', 'visibility', 'visible');
         this.map.setLayoutProperty('airport-labels', 'visibility', 'visible');
+        if (this.map.getLayer('airport-hit')) {
+            this.map.setLayoutProperty('airport-hit', 'visibility', 'visible');
+        }
         
         this.showAirportLegend = true;
         
@@ -1284,6 +1352,7 @@ methods: {
     flex: 1;
     transition: width 0.3s ease; /* Smooth transition */
     height: 100vh; /* Full-height map */
+    height: 100dvh; /* On a phone: the height that is left once the browser's own bars are up */
 }
 .map-legend {
     position: absolute;
@@ -1380,6 +1449,82 @@ methods: {
 
 .legend-label-airport {
     font-size: 12px;
+}
+
+/* The mark that says a legend is folded away or open: only on a phone */
+.legend-fold {
+    display: none;
+}
+
+/* Phone: the sheet is along the bottom, so the legends move to the top, folded away until their title is
+   tapped, and the Mapbox logo and credits sit just above the sheet (App.vue sets --sheet to its height) */
+@media (max-width: 700px) {
+    .map-legend {
+        top: 10px;
+        right: 10px;
+        bottom: auto;
+        max-height: calc(100vh - var(--sheet, 0px) - 64px); /* Ends above the Mapbox credits */
+        max-height: calc(100dvh - var(--sheet, 0px) - 64px);
+        overflow-y: auto;
+    }
+
+    .map-legend.folded {
+        padding: 4px 10px;
+    }
+
+    /* Smaller type and less air than on a computer */
+    .legend-title {
+        font-size: 16px;
+        cursor: pointer;
+    }
+
+    .map-legend.folded .legend-title {
+        font-size: 15px;
+    }
+
+    .map-legend h4 {
+        font-size: 13px;
+    }
+
+    .map-legend h5 {
+        font-size: 11px;
+    }
+
+    .map-legend .legend-item {
+        margin-bottom: 5px;
+    }
+
+    .wind-ramp,
+    .wind-ramp-labels {
+        width: 150px;
+    }
+
+    .legend-fold {
+        display: inline;
+        font-size: 14px;
+    }
+
+    /* (base.css gives every element a position of its own, which takes the box that holds the logo and
+       the credits out of the map's frame: here it goes back into it) */
+    .map-container .mapboxgl-control-container {
+        position: static;
+    }
+
+    /* The sheet covers the bottom of the screen, --sheet pixels of it (App.vue). The whole map slides up by
+       half of that, which puts the middle of the map in the middle of what the sheet leaves free: half of
+       what is covered is then out of sight above the screen, and the other half is under the sheet.
+       (Padding the map instead makes Mapbox leave a ring around the globe unpainted under a tall sheet.) */
+    .map-container {
+        transform: translateY(calc(var(--sheet, 0px) / -2));
+        transition: transform 0.3s ease-in-out; /* In step with the sheet */
+    }
+
+    /* The Mapbox logo and credits sit just above the sheet */
+    .map-container .mapboxgl-ctrl-bottom-left,
+    .map-container .mapboxgl-ctrl-bottom-right {
+        bottom: calc(var(--sheet, 0px) / 2);
+        transition: bottom 0.3s ease-in-out;
+    }
 }
 
 </style>

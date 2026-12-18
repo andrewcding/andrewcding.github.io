@@ -211,11 +211,14 @@ function turnTo(to) {
     map.once('moveend', () => { if (turning) landed(); });
 }
 
-// The travel map cannot be turned at all: neither by a right-drag (or Ctrl-drag) nor by Shift and the
-// arrow keys. (Two fingers never turn either map: map.js.)
+// The travel map cannot be turned or tilted at all: neither by a right-drag (or Ctrl-drag), nor by Shift
+// and the arrow keys, nor by two fingers. On the hiking map two fingers do both, as a right-drag does:
+// moved up or down together they tilt the map (which raises the 3D ground: hiking.js), twisted they turn it.
 function allowTurning(on) {
     map.dragRotate[on ? 'enable' : 'disable']();
     map.keyboard[on ? 'enableRotation' : 'disableRotation']();
+    map.touchPitch[on ? 'enable' : 'disable']();
+    map.touchZoomRotate[on ? 'enableRotation' : 'disableRotation']();
 }
 
 
@@ -225,18 +228,23 @@ function allowTurning(on) {
 // the next hike. So once it has been zoomed out past NORTH_UP_ZOOM, as far as the travel map goes in, it
 // turns back to north-up and seen from above. It waits for the zooming to end (turning the map in the
 // middle would stop it), and for the next pause if it is interrupted. A map that is turned or tilted
-// out there on purpose is left alone.
+// out there on purpose is left alone. (Not so the twist two fingers give the map while they pinch it
+// out past NORTH_UP_ZOOM: that is part of the zooming out, and the map still turns back.)
 let close = false;       // the map has been closer than NORTH_UP_ZOOM...
 let righting = false;    // ...and is now further out, and still to be turned back
+let zoomedOut = false;   // ...by the movement that is still going on
 let pause = 0;
 
+map.on('movestart', () => { zoomedOut = false; });
 map.on('zoom', () => {
     const was = close;
     close = map.getZoom() >= NORTH_UP_ZOOM;
     if (close) righting = false;
-    else if (was) righting = true;
+    else if (was) righting = zoomedOut = true;
 });
-for (const event of ['rotatestart', 'pitchstart']) map.on(event, (e) => { if (e.originalEvent) righting = false; });
+for (const event of ['rotatestart', 'pitchstart']) {
+    map.on(event, (e) => { if (e.originalEvent && !zoomedOut) righting = false; });
+}
 map.on('moveend', () => {
     clearTimeout(pause);
     if (righting) pause = setTimeout(northUp, 100);

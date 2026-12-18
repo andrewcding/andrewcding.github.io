@@ -31,6 +31,10 @@ const baseStyle = fetch(`https://api.mapbox.com/styles/v1/${BASE_STYLE}?access_t
 
 const narrow = window.matchMedia('(max-width: 700px)');   // a phone: the panel is a bottom sheet
 
+// Two fingers zoom the map, never the page: map.css says so with touch-action. Safari also asks before it
+// zooms a page, and is told no here as well, for the versions that do not go by touch-action.
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+
 
 // ---------- small helpers ----------
 
@@ -86,7 +90,8 @@ function createMap(settings) {
     });
     baseStyle.then((style) => map.setStyle(style));
 
-    // two fingers zoom the map but never tilt or turn it, so north stays up on a phone
+    // two fingers zoom the map; they tilt and turn it only where the page lets them (explore.js: the
+    // hiking map does, the travel map keeps north up)
     map.touchPitch.disable();
     map.touchZoomRotate.disableRotation();
 

@@ -242,6 +242,91 @@
       width: 300px; /* Set your desired fixed width */
       word-wrap: break-word; 
     }
+    
+    /* Two fingers on the title or on a box do not zoom the page: zoomed, it would stay that way with the
+       map under it. (On the map itself, fingers move and zoom the map.) */
+    html,
+    body {
+      touch-action: pan-x pan-y;
+    }
+    
+    /* A phone */
+    @media (max-width: 600px) {
+      
+      /* The title bar, the map and the button bar share the height of the screen between them: the map
+         ends where the button bar begins, with its credits in view above it */
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      
+      #MapContainer {
+        flex: 1;
+        min-height: 0;
+        height: auto;
+      }
+      
+      #buttonBar {
+        position: static;
+        box-sizing: border-box; /* (its padding is part of its width: the bar ends at the edge of the screen) */
+      }
+      
+      /* (each label on one line, on a narrow phone in smaller letters) */
+      #buttonBar button {
+        padding: 8px 4px;
+        font-size: clamp(12px, 4.1vw, 16px);
+      }
+      
+      /* The boxes along the bottom stand on the button bar, however tall it is (the script measures it) */
+      #sliderContainer,
+      #toggleContainer {
+        bottom: calc(var(--bar-height, 64px) + 16px);
+      }
+      
+      /* The title keeps clear of the logo */
+      #titleBar {
+        box-sizing: border-box;
+        min-height: 52px;
+        padding: 9px 12px 9px 122px;
+        font-size: 15px;
+        line-height: 1.15;
+        text-align: left;
+      }
+      
+      /* The note sits under the title bar, however tall it is, between the zoom buttons and the button
+         of the legend */
+      #infoBox {
+        top: calc(var(--title-height, 52px) + 15px);
+        left: 57px;
+        right: 57px;
+        width: auto;
+        padding: 6px 8px;
+        font-size: 13px;
+        line-height: 1.35;
+      }
+      
+      /* The switch between commute modes and destinations goes under the list it switches, not beside it */
+      #toggleContainer {
+        left: 10px;
+        right: auto;
+      }
+      
+      .radioContainer {
+        left: 10px;
+        bottom: calc(var(--bar-height, 64px) + 83px);
+        max-width: calc(100% - 40px);
+        font-size: 14px;
+      }
+      
+      /* The open legend takes most of the screen, and a place that is tapped opens its figures in a panel
+         along the bottom: the boxes make way for both (the script says when) */
+      body.map-covered #sliderContainer,
+      body.map-covered .radioContainer,
+      body.map-covered #toggleContainer,
+      body.map-covered #infoBox {
+        visibility: hidden;
+      }
+    }
   </style>
   
   <link rel="stylesheet" href="https://js.arcgis.com/4.28/esri/themes/light/main.css" />
@@ -319,6 +404,19 @@
     </div>
     
     <script>
+      // A phone: the note about the map sits under the title bar and the boxes stand on the button bar,
+      // and both bars are as tall as their words need (see --title-height and --bar-height in the stylesheet)
+      const bars = new ResizeObserver(() => {
+        const root = document.documentElement.style;
+        root.setProperty("--title-height", document.getElementById("titleBar").offsetHeight + "px");
+        root.setProperty("--bar-height", document.getElementById("buttonBar").offsetHeight + "px");
+      });
+      bars.observe(document.getElementById("titleBar"));
+      bars.observe(document.getElementById("buttonBar"));
+      
+      // Safari asks before it zooms a page with two fingers, and is told no: two fingers zoom the map
+      document.addEventListener("gesturestart", (event) => event.preventDefault());
+      
       require(["esri/config", 
       "esri/Map", 
       "esri/layers/GeoJSONLayer", 
@@ -620,10 +718,13 @@
             container: "legendDiv" // Specify the id of the container div for the legend
           });
           
+          // On a phone the open legend covers most of the map: there it starts folded away, behind its button
+          const smallScreen = window.matchMedia("(max-width: 600px), (max-height: 500px)").matches;
+          
           const bgExpand = new Expand({
             view: view,
             content: legend,
-            expanded: true
+            expanded: !smallScreen
           });
           
           // Add the expand instance to the ui
@@ -632,6 +733,12 @@
           
           // Add the legend to the view
           //view.ui.add(legend, "manual");
+          
+          // A phone: the boxes over the map make way for the legend when it is open, and for the panel with
+          // the figures of a place that is tapped (see body.map-covered in the stylesheet)
+          reactiveUtils.watch(() => bgExpand.expanded || !!view.popup?.visible, (covered) => {
+            document.body.classList.toggle("map-covered", covered);
+          }, { initial: true });
           
           // Add an opacity slider
           var opacitySlider = document.getElementById("opacitySlider");

@@ -23,8 +23,16 @@
         body { display: block; min-height: 0; margin: 8px; font-weight: 400; line-height: normal; }
         :where(.legacy, .legacy *) { box-sizing: content-box; }
         .site-header { position: absolute; top: 0; left: 0; right: 0; z-index: 5; font-weight: 300; line-height: 1.6; }
-        /* on a phone the nav wraps onto a second row: start the map below it */
-        @media (max-width: 860px) { .legacy canvas { top: 148px; } }
+        /* On a phone the nav wraps onto a second row and the map takes the whole width below it, down to
+           the two buttons (the script measures where the nav ends). Nothing is left to scroll. */
+        @media (max-width: 860px) {
+            html, body { overflow: hidden; }
+            .legacy canvas { top: 148px; left: 0; }
+        }
+        /* Fingers on the map move and zoom the map (the script does that), and two fingers anywhere else
+           do not zoom the page: zoomed, the page would stay that way with the map under it. */
+        html, body { touch-action: pan-x pan-y; }
+        .legacy canvas { touch-action: none; }
     </style>
 	<style>
 		:root { font-family: 'Inter', sans-serif; }
@@ -257,7 +265,8 @@
 		<p>  This map was created as a side project to visualize the bathymetry of the 
 			<br> Great Lakes using a realistic style by incorporating water texture into the map.
 			<br>
-			<br> This page is fully interactive and can be zoomed and panned using the mouse.
+			<br> This page is fully interactive and can be zoomed and panned using the mouse,
+			<br> or with one and two fingers on a touch screen.
 			<br> For optimal experience, it is recommended to access this page on a computer.
 			<br>
 			<br> This map was created in December 2020 using ArcGIS Pro and Photoshop.</p>">
@@ -307,13 +316,23 @@
 			});
 			
 			var canvas = document.getElementsByTagName('canvas')[0];
-			canvas.width = window.innerWidth-0.15*window.innerWidth;
-			canvas.height = window.innerHeight-0.15*window.innerHeight;
-			
+			var ctx = canvas.getContext('2d');
+			trackTransforms(ctx);
+
 			// Full-resolution poster dimensions (drawing coordinates are based on these,
-			// so the low-res preview can be drawn in the same space before it loads)
+			// so the smaller versions of the poster can be drawn in the same space)
 			var FULL_W = 14400;
 			var FULL_H = 10800;
+
+			// Below this width the menu wraps onto a second row (site.css): a phone. The map then takes
+			// the whole width under the menu, and opens on the whole poster.
+			var narrow = window.matchMedia('(max-width: 860px)');
+
+			// A phone or a tablet cannot open the full poster (155 megapixels): it gets the poster at a
+			// third of that size, imgs/finalposter_mobile.jpg (4800 x 3600).
+			var handheld = narrow.matches || window.matchMedia('(pointer: coarse)').matches;
+			var POSTER_SRC = handheld ? 'imgs/finalposter_mobile.jpg' : 'imgs/finalposter.jpg';
+			var POSTER_W = handheld ? 4800 : FULL_W;
 
 			var gkhead = new Image;
 			var previewImg = new Image;
@@ -321,20 +340,52 @@
 			var globalRedraw = null;
 
 			function drawPoster(ctx){
-				if (fullReady) {
-					ctx.drawImage(gkhead,0,0);
+				ctx.drawImage(fullReady ? gkhead : previewImg,0,0,FULL_W,FULL_H);
+			}
+
+			// The canvas has a pixel for every pixel of the screen. A phone has two or three of those to
+			// each CSS pixel (dpr): a canvas counted in CSS pixels would be drawn that much coarser and
+			// then stretched. viewW and viewH are the size of the canvas on the page, in CSS pixels.
+			var dpr = 1, viewW = 0, viewH = 0;
+
+			function sizeCanvas(){
+				if (narrow.matches) {
+					// from under the menu down to the two buttons
+					var top = Math.ceil(document.querySelector('.site-header').getBoundingClientRect().bottom) + 12;
+					canvas.style.top = top + 'px';
+					viewW = document.documentElement.clientWidth;
+					viewH = Math.max(window.innerHeight - top - 62, 100);
 				} else {
-					ctx.drawImage(previewImg,0,0,FULL_W,FULL_H);
+					canvas.style.top = '';
+					viewW = Math.floor(window.innerWidth-0.15*window.innerWidth);
+					viewH = Math.floor(window.innerHeight-0.15*window.innerHeight);
+				}
+				dpr = window.devicePixelRatio || 1;
+				canvas.style.width = viewW + 'px';
+				canvas.style.height = viewH + 'px';
+				canvas.width = Math.round(viewW*dpr);
+				canvas.height = Math.round(viewH*dpr);
+			}
+
+			// the scale (CSS pixels to a pixel of the full poster) at which the whole poster is in view
+			function fitScale(){
+				return Math.min(viewW/FULL_W,viewH/FULL_H);
+			}
+
+			// How the map opens: on a phone the whole poster, in the middle; otherwise at 7% of its size
+			function startView(){
+				ctx.setTransform(1,0,0,1,0,0);
+				if (narrow.matches) {
+					var fit = fitScale();
+					ctx.scale(fit*dpr,fit*dpr);
+					ctx.translate((viewW/fit-FULL_W)/2,(viewH/fit-FULL_H)/2);
+				} else {
+					ctx.scale(0.07*dpr,0.07*dpr);
+					ctx.translate((viewW-FULL_W*0.07)*7,viewH*0.4);
 				}
 			}
 
-			window.onresize = function(){
-				canvas.width = window.innerWidth-0.15*window.innerWidth;
-				canvas.height = window.innerHeight-0.15*window.innerHeight;
-				var ctx = canvas.getContext('2d');
-				trackTransforms(ctx);
-				ctx.scale(0.07,0.07);
-				ctx.translate((canvas.width-FULL_W*0.07)*7,canvas.height*0.4);
+			function redraw(){
 
 				// Clear the entire canvas
 				var p1 = ctx.transformedPoint(0,0);
@@ -346,29 +397,40 @@
 				ctx.restore();
 
 				drawPoster(ctx);
+
+			}
+
+			// On a phone the poster cannot be dragged or zoomed out of sight: where it is larger than
+			// the canvas it stops at its own edges, and where it is smaller it stays in the middle.
+			function keepInView(){
+				if (!narrow.matches) return;
+				var at = ctx.getTransform();
+				var w = FULL_W*at.a, h = FULL_H*at.a;
+				var x = w <= canvas.width ? (canvas.width-w)/2 : Math.min(0,Math.max(canvas.width-w,at.e));
+				var y = h <= canvas.height ? (canvas.height-h)/2 : Math.min(0,Math.max(canvas.height-h,at.f));
+				if (x !== at.e || y !== at.f) ctx.setTransform(at.a,0,0,at.a,x,y);
+			}
+
+			sizeCanvas();
+
+			window.onresize = function(){
+				if (narrow.matches && document.documentElement.clientWidth === viewW) {
+					// a phone whose browser bars came or went: the map stays as it is
+					var was = ctx.getTransform();
+					var a = was.a, e = was.e, f = was.f;
+					sizeCanvas();
+					ctx.setTransform(a,0,0,a,e,f);
+					keepInView();
+				} else {
+					sizeCanvas();
+					startView();
+				}
+				if (globalRedraw) globalRedraw();
 			}
 
 			function initMap(){
 
-				var ctx = canvas.getContext('2d');
-				trackTransforms(ctx);
-				ctx.scale(0.07,0.07);
-				ctx.translate((canvas.width-FULL_W*0.07)*7,canvas.height*0.4);
-
-				function redraw(){
-
-					// Clear the entire canvas
-					var p1 = ctx.transformedPoint(0,0);
-					var p2 = ctx.transformedPoint(canvas.width,canvas.height);
-					ctx.clearRect(p1.x,p1.y,p2.x-p1.x,p2.y-p1.y);
-					ctx.save();
-					ctx.setTransform(1,0,0,1,0,0);
-					ctx.clearRect(0,0,canvas.width,canvas.height);
-					ctx.restore();
-
-					drawPoster(ctx);
-
-				}
+				startView();
 				globalRedraw = redraw;
 				redraw();
 				showPage();
@@ -376,18 +438,26 @@
 				var lastX=canvas.width/2, lastY=canvas.height/2;
 				
 				var dragStart,dragged;
+
+				// where on the canvas, in its own pixels, a mouse or a finger is
+				function spot(pointer){
+					var box = canvas.getBoundingClientRect();
+					return { x: (pointer.clientX-box.left)*dpr, y: (pointer.clientY-box.top)*dpr };
+				}
 				
 				canvas.addEventListener('mousedown',function(evt){
 					document.body.style.mozUserSelect = document.body.style.webkitUserSelect = document.body.style.userSelect = 'none';
-					lastX = evt.offsetX || (evt.pageX - canvas.offsetLeft);
-					lastY = evt.offsetY || (evt.pageY - canvas.offsetTop);
+					var at = spot(evt);
+					lastX = at.x;
+					lastY = at.y;
 					dragStart = ctx.transformedPoint(lastX,lastY);
 					dragged = false;
 				},false);
 				
 				canvas.addEventListener('mousemove',function(evt){
-					lastX = evt.offsetX || (evt.pageX - canvas.offsetLeft);
-					lastY = evt.offsetY || (evt.pageY - canvas.offsetTop);
+					var at = spot(evt);
+					lastX = at.x;
+					lastY = at.y;
 					dragged = true;
 					if (dragStart){
 						var pt = ctx.transformedPoint(lastX,lastY);
@@ -400,39 +470,105 @@
 					dragStart = null;
 					if (!dragged) zoom(evt.shiftKey ? -1 : 1 );
 				},false);
+
+				// Fingers: one drags the map, two zoom it (and drag it along with them), a double tap
+				// zooms in. The browser's own scrolling and zooming are off on the canvas (touch-action
+				// in the stylesheet), so fingers on the map never move or zoom the page instead.
+				var pinch = null;     // two fingers down: their middle, and how far apart they are
+				var tap = null;       // one finger down that has not moved: where and since when
+				var lastTap = null;   // the tap before, for a double tap
+				var drawing = false;  // a redraw is waiting for the next frame
+
+				// fingers report more often than the screen is drawn: one redraw a frame
+				function redrawSoon(){
+					if (drawing) return;
+					drawing = true;
+					requestAnimationFrame(function(){
+						drawing = false;
+						redraw();
+					});
+				}
+
+				function startDrag(touch){
+					var at = spot(touch);
+					lastX = at.x;
+					lastY = at.y;
+					dragStart = ctx.transformedPoint(lastX,lastY);
+				}
+
+				function measure(touches){
+					var a = spot(touches[0]), b = spot(touches[1]);
+					return { x: (a.x+b.x)/2, y: (a.y+b.y)/2, apart: Math.hypot(a.x-b.x,a.y-b.y) };
+				}
 				
 				canvas.addEventListener('touchstart', function(evt) {
+					evt.preventDefault();
 					if (evt.touches.length === 1) {
-						evt.preventDefault();
 						document.body.style.mozUserSelect = document.body.style.webkitUserSelect = document.body.style.userSelect = 'none';
-						var touch = evt.touches[0];
-						lastX = touch.pageX - canvas.offsetLeft;
-						lastY = touch.pageY - canvas.offsetTop;
-						dragStart = ctx.transformedPoint(lastX, lastY);
-						dragged = false;
+						startDrag(evt.touches[0]);
+						tap = { x: lastX, y: lastY, time: Date.now() };
+					} else if (evt.touches.length === 2) {
+						dragStart = null;
+						tap = null;
+						pinch = measure(evt.touches);
 					}
 				}, false);
 				
 				canvas.addEventListener('touchmove', function(evt) {
-					if (evt.touches.length === 1) {
-						evt.preventDefault();
-						var touch = evt.touches[0];
-						lastX = touch.pageX - canvas.offsetLeft;
-						lastY = touch.pageY - canvas.offsetTop;
-						dragged = true;
-						if (dragStart) {
-							var pt = ctx.transformedPoint(lastX, lastY);
-							ctx.translate(pt.x - dragStart.x, pt.y - dragStart.y);
-							redraw();
-						}
+					evt.preventDefault();
+					if (evt.touches.length === 1 && dragStart) {
+						var at = spot(evt.touches[0]);
+						lastX = at.x;
+						lastY = at.y;
+						// (a finger that taps still slips a few pixels)
+						if (tap && Math.hypot(lastX-tap.x,lastY-tap.y) > 10*dpr) tap = null;
+						var pt = ctx.transformedPoint(lastX, lastY);
+						ctx.translate(pt.x - dragStart.x, pt.y - dragStart.y);
+						keepInView();
+						dragStart = ctx.transformedPoint(lastX, lastY);   // (held back at an edge, it carries on from there)
+						redrawSoon();
+					} else if (evt.touches.length === 2 && pinch) {
+						// what was under the middle of the two fingers stays under it, and the zoom is about it
+						var now = measure(evt.touches);
+						var from = ctx.transformedPoint(pinch.x,pinch.y);
+						var to = ctx.transformedPoint(now.x,now.y);
+						ctx.translate(to.x-from.x,to.y-from.y);
+						zoomAbout(now.apart/pinch.apart,now.x,now.y);
+						pinch = now;
+						redrawSoon();
 					}
 				}, false);
+
+				function touchEnded(evt) {
+					pinch = null;
+					dragStart = null;
+					if (evt.touches.length === 1) {
+						startDrag(evt.touches[0]);   // one of two fingers lifted: the other carries on dragging
+					} else if (evt.touches.length === 0 && tap && Date.now()-tap.time < 300) {
+						if (lastTap && tap.time-lastTap.time < 400 && Math.hypot(tap.x-lastTap.x,tap.y-lastTap.y) < 40*dpr) {
+							zoomIn(tap.x,tap.y);
+							lastTap = null;
+						} else {
+							lastTap = tap;
+						}
+					}
+					if (evt.touches.length === 0) tap = null;
+				}
+				canvas.addEventListener('touchend', touchEnded, false);
+				canvas.addEventListener('touchcancel', touchEnded, false);
 				
 				var scaleFactor = 1.1;
 				var minFactor = 0.2;
 				
-				var maxScaleFactor = 1.5;
+				// How far in and out the map goes, in CSS pixels to a pixel of the full poster. In: half
+				// as large again as the full poster's own pixels, or on a phone the smaller poster's
+				// pixels at their own size. Out: 5%, or on a phone the whole poster in view.
+				var maxScaleFactor = handheld ? POSTER_W/FULL_W : 1.5;
 				var minScaleFactor = 0.05;
+
+				function minScale(){
+					return narrow.matches ? Math.min(minScaleFactor,fitScale()) : minScaleFactor;
+				}
 				
 				var lastTranslate = {
 					x: 0,
@@ -442,9 +578,9 @@
 				var zoom = function(clicks){
 					var pt = ctx.transformedPoint(lastX,lastY);
 					var factor = Math.pow(scaleFactor,clicks);
-					var currentScaleFactor = ctx.getTransform().a;
+					var currentScaleFactor = ctx.getTransform().a/dpr;
 					
-					if (factor * currentScaleFactor > maxScaleFactor || factor * currentScaleFactor < minScaleFactor) {
+					if (factor * currentScaleFactor > maxScaleFactor || factor * currentScaleFactor < minScale()) {
 						return;
 					}
 					
@@ -460,6 +596,27 @@
 					
 					redraw();
 				}
+
+				// zoom by a factor about a spot on the canvas, as far as the limits let it (fingers)
+				function zoomAbout(factor,x,y){
+					var currentScaleFactor = ctx.getTransform().a/dpr;
+					factor = Math.min(Math.max(factor,minScale()/currentScaleFactor),maxScaleFactor/currentScaleFactor);
+					var pt = ctx.transformedPoint(x,y);
+					ctx.translate(pt.x,pt.y);
+					ctx.scale(factor,factor);
+					ctx.translate(-pt.x,-pt.y);
+					keepInView();
+				}
+
+				// a double tap: twice as close, in a dozen small steps that the eye can follow
+				function zoomIn(x,y){
+					var steps = 12, step = 0;
+					(function closer(){
+						zoomAbout(Math.pow(2,1/steps),x,y);
+						redraw();
+						if (++step < steps) requestAnimationFrame(closer);
+					})();
+				}
 				
 				var handleScroll = function(evt){
 					var delta = evt.wheelDelta ? evt.wheelDelta/40 : evt.detail ? -evt.detail : 0;
@@ -470,6 +627,9 @@
 				canvas.addEventListener('DOMMouseScroll',handleScroll,false);
 				canvas.addEventListener('mousewheel',handleScroll,false);
 			}
+
+			// Safari asks before it zooms a page with two fingers, and is told no: two fingers zoom the map
+			document.addEventListener('gesturestart',function(evt){ evt.preventDefault(); });
 
 			// Two-stage load: draw the small preview immediately, then swap in the
 			// full-resolution poster once the browser has downloaded and decoded it.
@@ -482,7 +642,7 @@
 			var previewFailed = false;
 			previewImg.src = 'imgs/finalposter_preview.jpg';
 
-			gkhead.src = 'imgs/finalposter.jpg';
+			gkhead.src = POSTER_SRC;
 			gkhead.decode().then(function(){
 				fullReady = true;
 				if (globalRedraw) globalRedraw();

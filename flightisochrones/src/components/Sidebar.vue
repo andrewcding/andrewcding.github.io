@@ -1,6 +1,10 @@
 <template>
     <!-- Alter width of Sidebar based on if table is shown or not -->
-    <div id="sidebar" :class="{ hidden: !visible }" :style="{ width: showTable ? '32%' : '20%' }">
+    <div id="sidebar" :class="{ hidden: !visible, 'with-table': showTable }" :style="{ width: showTable ? '32%' : '20%' }">
+
+        <!-- On a phone the sidebar is a sheet along the bottom: this button puts it away and brings it back -->
+        <button type="button" class="sheet-handle" :aria-label="visible ? 'Hide the panel' : 'Show the panel'"
+        @click="$emit('toggle-sidebar')">{{ visible ? '▼' : '▲' }}</button>
         
         <!-- Vary the size of header text based on if airport is selected or not-->
         <h2 v-if="!airportSelected">{{ headerText }}</h2>
@@ -195,6 +199,8 @@
 </template>
 
 <script>
+// Phone layout: the sidebar is a sheet along the bottom of the screen
+import { phone, sidebarPadding, sheetCover } from '../layout.js';
 
 export default {
     props: {
@@ -314,11 +320,14 @@ export default {
             const sidebar = document.getElementById('sidebar');
             sidebar.style.overflowY = 'hidden';
             
-            const padding = this.showTable ? { left: 500 } : { left: 300 };
-            this.map.easeTo({
-                padding: padding,
-                duration: 600 
-            });
+            // (On a phone the sheet grows with the table, and the map is not padded: App.vue follows its height)
+            if (!phone.matches) {
+                const padding = sidebarPadding({ table: this.showTable });
+                this.map.easeTo({
+                    padding: padding,
+                    duration: 600 
+                });
+            }
             
             // Restore overflow after animation completes
             setTimeout(() => {
@@ -352,11 +361,14 @@ export default {
             // Move globe back to middle if the table is open and map is reset (Sidebar returns to normal width)
             if(this.showTable) {
                 this.showTable = false;
+                this.$emit('update-show-table', false);
                 
-                this.map.easeTo({
-                    padding: { left: 300 },
-                    duration: 600 
-                });
+                if (!phone.matches) {
+                    this.map.easeTo({
+                        padding: sidebarPadding(),
+                        duration: 600 
+                    });
+                }
             }
         },
         
@@ -652,8 +664,15 @@ export default {
                 ];
                 
                 // Fit the map to the bounds, adjusting the padding to account for the sidebar
+                // (on a phone the map has slid up by half of what the sheet covers: that much of it is out of
+                // sight at the top, and as much again is under the sheet)
                 map.fitBounds(bounds, {
-                    padding: {
+                    padding: phone.matches ? {
+                        top: sheetCover() / 2 + 40,
+                        bottom: sheetCover() / 2 + 40,
+                        right: 40,
+                        left: 40,
+                    } : {
                         top: 50,
                         bottom: 50,
                         right: 50,
@@ -1019,6 +1038,139 @@ input:checked + .slider-round:before {
 .attribution-text:hover {
     color: #ffffff;
     cursor: pointer;
+}
+
+/* The button that puts the sheet away: only on a phone */
+.sheet-handle {
+    display: none;
+}
+
+/* A phone held sideways: a fifth of its width is too narrow a column to read in */
+@media (min-width: 701px) and (max-height: 500px) {
+    #sidebar {
+        width: 300px !important; /* (the template sets the width as a share of the window) */
+    }
+
+    #sidebar.with-table {
+        width: min(500px, 70%) !important;
+    }
+}
+
+/* Phone: the sidebar is a sheet along the bottom of the screen, as tall as what is in it */
+@media (max-width: 700px) {
+    #sidebar {
+        top: auto;
+        bottom: 0;
+        width: 100% !important; /* (the template sets the width as a share of the window) */
+        height: auto;
+        max-height: 46vh;
+        max-height: 46dvh;
+        padding: 12px 16px 16px;
+        border-radius: 14px 14px 0 0;
+        background-color: rgb(35 55 75); /* (not see-through: the map ends halfway down behind it) */
+        overscroll-behavior: contain; /* Scrolling to its end does not drag the page along */
+    }
+
+    /* Taller with the table in it */
+    #sidebar.with-table {
+        max-height: 72vh;
+        max-height: 72dvh;
+    }
+
+    /* Put away, the top of the sheet stays in view: its title and the button that brings it back */
+    #sidebar.hidden {
+        transform: translateY(calc(100% - 52px));
+        overflow: hidden;
+    }
+
+    .sheet-handle {
+        display: block;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        align-self: flex-end;
+        flex: none;
+        width: 44px;
+        height: 40px;
+        margin: -6px -10px -34px 0; /* Takes no room of its own: the title starts beside it */
+        border: none;
+        border-radius: 8px;
+        background-color: rgb(35 55 75); /* (the colour of the sheet: what scrolls under it does not show through) */
+        color: #ffffff;
+        font-family: monospace;
+        font-size: 16px;
+        cursor: pointer;
+    }
+
+    /* Put away, the whole strip brings the sheet back */
+    #sidebar.hidden .sheet-handle {
+        width: calc(100% + 20px);
+        padding-right: 14px;
+        background: none;
+        text-align: right;
+    }
+
+    /* The title keeps clear of the button, and of a second line when the sheet is put away */
+    #sidebar > h2,
+    #sidebar > h3 {
+        padding-right: 40px;
+    }
+
+    #sidebar.hidden > h2,
+    #sidebar.hidden > h3 {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Larger targets for a finger */
+    .direction-buttons button {
+        padding: 10px 0;
+    }
+
+    .slider {
+        min-height: 36px;
+        margin-bottom: 4px;
+    }
+
+    .switch {
+        flex: none;
+        width: 40px;
+        height: 22px;
+    }
+
+    .slider-round:before {
+        height: 16px;
+        width: 16px;
+    }
+
+    input:checked + .slider-round:before {
+        transform: translateX(18px);
+    }
+
+    .filter {
+        height: 28px;
+    }
+
+    /* The table scrolls inside the sheet, sideways too: six columns do not fit across a phone */
+    .route-table-container {
+        max-height: 38vh;
+        max-height: 38dvh;
+        overflow-x: auto;
+    }
+
+    .route-table {
+        min-width: 560px;
+    }
+
+    /* Below 16px Safari zooms the whole page in when the box is tapped */
+    .search-input {
+        font-size: 16px;
+    }
+
+    .attribution-text {
+        padding-top: 14px;
+    }
 }
 
 </style>

@@ -5,6 +5,10 @@
 /* The map fills the whole window; the header and the controls float over it with no bars. Clicks and
    drags between them go through to the map. */
 body.map-page { height: 100vh; height: 100dvh; overflow: hidden; }
+/* Two fingers zoom the map and never the page. A pinch that starts on the header, a button, the year
+   chips or the panel, or a double tap on one of them, would otherwise zoom the whole page, map and all,
+   and leave it that way. One finger still scrolls what scrolls (the panel, the chips, the table). */
+body.map-page { touch-action: pan-x pan-y; }
 
 /* How long the panel, the header, the footer and the map take to slide when the panel opens, and
    when it closes. Opening keeps pace with the map's own glide to what was opened: 1.4 s on the same
