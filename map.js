@@ -221,11 +221,14 @@ function createMap(settings) {
     // of the map is the middle of what is still visible. It is a CSS transform on #map (map.css) with the
     // timing of the panel, the header and the footer, so the four move as one piece; the strip it bares
     // is under the panel. The camera itself never carries padding for the panel.
+    // (A finger sliding the bottom sheet down, see below, takes the map along: `pull` is how far down it is.)
+    let pull = null;
     function shiftMap() {
         const covered = cameraPadding();
         const box = map.getContainer();
+        const up = pull && pull.taken ? Math.max(1 - pull.down / panel.offsetHeight, 0) : 1;   // the share of the sheet still up
         box.style.setProperty('--shift-x', `${(covered.left - covered.right) / 2}px`);
-        box.style.setProperty('--shift-y', `${(covered.top - covered.bottom) / 2}px`);
+        box.style.setProperty('--shift-y', `${up * (covered.top - covered.bottom) / 2}px`);
     }
     window.addEventListener('resize', shiftMap);
     new ResizeObserver(shiftMap).observe(panel);   // a bottom sheet that changes height
@@ -259,6 +262,68 @@ function createMap(settings) {
     }
 
     document.getElementById('panel-close').addEventListener('click', closePanel);
+
+    // A phone: the bottom sheet also closes by sliding it down with a finger. The slide is the sheet's
+    // when it starts where there is nothing above to scroll back to and goes down; from anywhere else
+    // the finger scrolls what is in the sheet, as ever. The sheet then follows the finger, and the map
+    // with it (shiftMap). Let go, it closes if it was slid far enough down or flicked, and goes back up
+    // if not. (map.css: body.sheet-pull stops the slides' own timing, body.sheet-drop makes the rest quick.)
+    const PULL_CLOSES = 0.3;   // slid down by this share of its height, the sheet closes
+    const FLICK = 0.45;        // px per ms: flicked down this fast it closes from less far
+    let dropped = 0;
+
+    panel.addEventListener('touchstart', (e) => {
+        if (pull && pull.taken) return;   // a second finger: the first one has the sheet
+        pull = null;
+        if (!narrow.matches || !panelOpen() || e.touches.length !== 1) return;
+        // not from something scrolled down, nor from what follows the finger itself (the elevation profile)
+        for (let node = e.target; node instanceof Element; node = node.parentNode) {
+            if (node.scrollTop > 0 || getComputedStyle(node).touchAction === 'none') return;
+            if (node === panel) break;
+        }
+        const touch = e.touches[0];
+        pull = { id: touch.identifier, x: touch.clientX, y: touch.clientY, taken: false, down: 0, track: [] };
+    }, { passive: true });
+
+    panel.addEventListener('touchmove', (e) => {
+        const touch = pull && [...e.touches].find((t) => t.identifier === pull.id);
+        if (!touch) return;
+        if (!pull.taken) {
+            // the first move says whose the finger is: down is the sheet's, anything else scrolls
+            const dx = touch.clientX - pull.x;
+            const dy = touch.clientY - pull.y;
+            if (dy <= 0 || dy < Math.abs(dx) || !e.cancelable) { pull = null; return; }
+            pull.taken = true;
+            pull.y = touch.clientY;   // the sheet starts from where it is, without a jump
+            clearTimeout(dropped);
+            document.body.classList.remove('sheet-drop');
+            document.body.classList.add('sheet-pull');
+        }
+        e.preventDefault();   // the sheet moves: nothing scrolls
+        pull.down = Math.max(touch.clientY - pull.y, 0);
+        pull.track.push([e.timeStamp, pull.down]);
+        if (pull.track.length > 6) pull.track.shift();
+        panel.style.transform = `translateY(${pull.down}px)`;
+        shiftMap();
+    }, { passive: false });
+
+    function letGo(e) {
+        if (!pull || [...e.touches].some((t) => t.identifier === pull.id)) return;   // (another finger lifted)
+        const { taken, down, track } = pull;
+        pull = null;
+        if (!taken) return;
+        // how fast the sheet was going over its last moves (a finger that stopped first is not a flick)
+        const from = track.find(([time]) => e.timeStamp - time < 120) || [e.timeStamp, down];
+        const speed = (down - from[1]) / Math.max(e.timeStamp - from[0], 1);
+        const closes = e.type === 'touchend' && (down > panel.offsetHeight * PULL_CLOSES || (speed > FLICK && down > 16));
+        document.body.classList.remove('sheet-pull');
+        document.body.classList.add('sheet-drop');
+        dropped = setTimeout(() => document.body.classList.remove('sheet-drop'), 400);
+        panel.style.transform = '';
+        if (closes) closePanel(); else shiftMap();
+    }
+    panel.addEventListener('touchend', letGo);
+    panel.addEventListener('touchcancel', letGo);
     // Escape closes the large photo first (the browser does that), then the panel
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !viewer.open) closePanel(); });
 

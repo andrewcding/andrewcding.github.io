@@ -299,19 +299,55 @@
 			
 			// show and hide info section
 			$(document).ready(function(){
-				$('[data-toggle="tooltip"]').tooltip();   
-			
+				var note = $('[data-toggle="tooltip"]');
+				note.tooltip();
+
+				// A mouse: the note shows while the pointer is on the ?, and goes when the map is pressed
 				$('.legacy').mousedown(function () {
-					$('[data-toggle="tooltip"]').tooltip("hide");
+					note.tooltip("hide");
 				});
-				
-				$('.legacy').on('touchstart', function() {
-					$('[data-toggle="tooltip"]').tooltip('hide');
+
+				// A finger does not hover. A tap on the ? opens the note, and it stays open until a tap
+				// anywhere else (or on the ? again): 'pinned' is what the finger last asked for.
+				// Bootstrap loses a note that is told to show while it is still fading out, so it is only
+				// told to show or hide once it has come to rest, in 'state' (and once Bootstrap is done
+				// with what it was doing: hence the timeout).
+				var pinned = false;
+				var state = 'hidden';   // hidden, showing, shown or hiding
+				var finger = false;     // the last to use the ? was a finger, not a mouse
+				var tapFrom = null;
+
+				function settle() {
+					if (!finger) return;
+					if (pinned && state === 'hidden') note.tooltip('show');
+					if (!pinned && state === 'shown') note.tooltip('hide');
+				}
+				note.on('show.bs.tooltip', function () { state = 'showing'; });
+				note.on('shown.bs.tooltip', function () { state = 'shown'; setTimeout(settle, 0); });
+				note.on('hide.bs.tooltip', function () { state = 'hiding'; });
+				note.on('hidden.bs.tooltip', function () { state = 'hidden'; setTimeout(settle, 0); });
+				note.on('mouseenter', function () { finger = false; pinned = false; });
+
+				note.on('touchstart', function (e) {
+					var touch = e.originalEvent.touches[0];
+					tapFrom = e.originalEvent.touches.length === 1 ? [touch.clientX, touch.clientY] : null;
 				});
-				
-				$('.control_buttons').on('touchend', function() {
-					$('[data-toggle="tooltip"]').tooltip("show");
+				note.on('touchend', function (e) {
+					var touch = e.originalEvent.changedTouches[0];
+					// (no mouse events after the tap: to Bootstrap they would be a hover, and a press on the map)
+					e.preventDefault();
+					if (!tapFrom || Math.abs(touch.clientX - tapFrom[0]) > 12 || Math.abs(touch.clientY - tapFrom[1]) > 12) return;
+					finger = true;
+					pinned = !pinned;
+					settle();
 				});
+				// a finger anywhere but on the ? or on the note itself
+				document.addEventListener('touchstart', function (e) {
+					if (note.is(e.target) || note.has(e.target).length || $(e.target).closest('.tooltip').length) return;
+					finger = true;
+					pinned = false;
+					settle();
+				}, { capture: true, passive: true });
 
 			});
 			

@@ -1,6 +1,8 @@
 <template>
     <!-- Alter width of Sidebar based on if table is shown or not -->
-    <div id="sidebar" :class="{ hidden: !visible, 'with-table': showTable }" :style="{ width: showTable ? '32%' : '20%' }">
+    <!-- (On a phone a finger also slides the sheet away and back: see sheetTouched) -->
+    <div id="sidebar" :class="{ hidden: !visible, 'with-table': showTable }" :style="{ width: showTable ? '32%' : '20%' }"
+    @touchstart.passive="sheetTouched" @touchmove="sheetMoved" @touchend="sheetReleased" @touchcancel="sheetReleased">
 
         <!-- On a phone the sidebar is a sheet along the bottom: this button puts it away and brings it back -->
         <button type="button" class="sheet-handle" :aria-label="visible ? 'Hide the panel' : 'Show the panel'"
@@ -200,7 +202,12 @@
 
 <script>
 // Phone layout: the sidebar is a sheet along the bottom of the screen
-import { phone, sidebarPadding, sheetCover } from '../layout.js';
+import { phone, sidebarPadding, sheetCover, sheetPeek } from '../layout.js';
+
+// A finger slides the sheet away (or back) when it has moved it by this share of the way, or flicks it
+// this fast (pixels per millisecond) from less far
+const SLIDE_SHARE = 0.3;
+const SLIDE_FLICK = 0.45;
 
 export default {
     props: {
@@ -305,6 +312,124 @@ export default {
         }
     },
     methods: {
+        // A phone: the sheet is also put away by sliding it down with a finger, and brought back by sliding
+        // its strip up. The slide is the sheet's when it starts where there is nothing above to scroll back
+        // to and goes down (put away: when it goes up); from anywhere else the finger scrolls what is in the
+        // sheet, as ever. The sheet then follows the finger, and the map with it (--sheet: see App.vue and
+        // Map.vue). Let go, the sheet goes on if it was slid far enough or flicked, and back if not.
+        sheetTouched(event) {
+            if (this.slide && this.slide.taken) {
+                return; // A second finger: the first one has the sheet
+            }
+            this.slide = null;
+            if (!phone.matches || event.touches.length !== 1) {
+                return;
+            }
+
+            // Not from a slider or the search box, nor from a list that is scrolled down
+            const sheet = document.getElementById('sidebar');
+            if (event.target.closest('input')) {
+                return;
+            }
+            if (this.visible) {
+                for (let node = event.target; node instanceof Element; node = node.parentNode) {
+                    if (node.scrollTop > 0) {
+                        return;
+                    }
+                    if (node === sheet) {
+                        break;
+                    }
+                }
+            }
+
+            const touch = event.touches[0];
+            this.slide = {
+                id: touch.identifier,
+                x: touch.clientX,
+                y: touch.clientY,
+                taken: false, // Whether the finger turned out to slide the sheet
+                rest: this.visible ? 0 : sheet.offsetHeight - sheetPeek, // How far down the sheet is to begin with
+                down: 0, // How far down the finger has it now
+                track: [], // Its last few positions, with their times
+            };
+        },
+
+        sheetMoved(event) {
+            const slide = this.slide;
+            const touch = slide && [...event.touches].find((t) => t.identifier === slide.id);
+            if (!touch) {
+                return;
+            }
+            const sheet = document.getElementById('sidebar');
+
+            if (!slide.taken) {
+                // The first move says whose the finger is: down (put away: up) is the sheet's, anything else scrolls
+                const dx = touch.clientX - slide.x;
+                const dy = touch.clientY - slide.y;
+                const ours = this.visible ? dy > 0 : dy < 0;
+                if (!ours || Math.abs(dy) < Math.abs(dx) || !event.cancelable) {
+                    this.slide = null;
+                    return;
+                }
+                slide.taken = true;
+                slide.y = touch.clientY; // The sheet starts from where it is, without a jump
+                document.documentElement.classList.add('sheet-sliding'); // (the map follows at once: Map.vue)
+                sheet.style.transition = 'none';
+            }
+
+            event.preventDefault(); // The sheet moves: nothing scrolls
+            const most = sheet.offsetHeight - sheetPeek;
+            slide.down = Math.min(Math.max(slide.rest + touch.clientY - slide.y, 0), most);
+            slide.track.push([event.timeStamp, slide.down]);
+            if (slide.track.length > 6) {
+                slide.track.shift();
+            }
+            sheet.style.transform = `translateY(${slide.down}px)`;
+            document.documentElement.style.setProperty('--sheet', `${sheet.offsetHeight - slide.down}px`);
+        },
+
+        sheetReleased(event) {
+            const slide = this.slide;
+            if (!slide || [...event.touches].some((t) => t.identifier === slide.id)) {
+                return; // (another finger lifted)
+            }
+            this.slide = null;
+            if (!slide.taken) {
+                return;
+            }
+
+            const sheet = document.getElementById('sidebar');
+            const most = sheet.offsetHeight - sheetPeek;
+            // How fast the sheet was going over its last moves (a finger that stopped first is not a flick)
+            const from = slide.track.find(([time]) => event.timeStamp - time < 120) || [event.timeStamp, slide.down];
+            const speed = (slide.down - from[1]) / Math.max(event.timeStamp - from[0], 1); // Downwards
+            const moved = slide.down - slide.rest; // Down from where it was (up: below zero)
+
+            let visible = this.visible;
+            if (event.type === 'touchend') {
+                if (this.visible && (moved > most * SLIDE_SHARE || (speed > SLIDE_FLICK && moved > 16))) {
+                    visible = false;
+                }
+                if (!this.visible && (-moved > most * SLIDE_SHARE || (-speed > SLIDE_FLICK && -moved > 16))) {
+                    visible = true;
+                }
+            }
+
+            // Back to the stylesheet's own slide, which carries on from where the finger left the sheet
+            const settle = () => {
+                document.documentElement.classList.remove('sheet-sliding');
+                sheet.style.transition = '';
+                sheet.style.transform = '';
+            };
+            if (visible !== this.visible) {
+                this.$emit('toggle-sidebar'); // App.vue: the class of the sheet, and what it covers of the map
+                this.$nextTick(settle);
+            } else {
+                settle();
+                document.documentElement.style.setProperty('--sheet', `${sheetCover({ visible })}px`);
+            }
+        },
+
         // Update header text with airport name and code when selected
         updateHeaderText(airportName, airportCode) {
             this.headerText = `${airportName} (${airportCode}) ✈`; // Update the header with the selected airport name and code
@@ -1118,6 +1243,7 @@ input:checked + .slider-round:before {
 
     #sidebar.hidden > h2,
     #sidebar.hidden > h3 {
+        flex: none; /* (keeps its height: the sheet holds more than fits, and a box that cuts off its text would be the one squeezed, to nothing) */
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;

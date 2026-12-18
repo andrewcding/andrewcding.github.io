@@ -327,6 +327,18 @@
         visibility: hidden;
       }
     }
+    
+    /* On a phone the open legend is a drawer down the side of the screen. The legend runs its whole
+       length in it instead of sitting in a box of its own, 420px tall with a scrollbar of its own
+       (the drawer itself scrolls, should the legend be longer than the screen). These are the classes
+       ArcGIS gives the drawer; its stylesheet comes after this one, hence !important. */
+    .esri-view-width-xsmall .esri-expand--auto .esri-expand__content--expanded,
+    .esri-view-width-xsmall .esri-expand--auto .esri-expand__content--expanded .esri-legend {
+      max-height: none !important;
+      height: auto !important;
+      overflow: visible !important;
+      box-shadow: none !important;
+    }
   </style>
   
   <link rel="stylesheet" href="https://js.arcgis.com/4.28/esri/themes/light/main.css" />

@@ -29,6 +29,10 @@ body.panel-open { --slide: 1.4s; }
     transition: transform var(--slide) ease;
 }
 @media (prefers-reduced-motion: reduce) { #map, #map .mapboxgl-ctrl-bottom-left { transition: none; } }
+/* A phone: a finger slides the bottom sheet down to close it (map.js). While it does, sheet and map
+   follow it at once; once it lets go, they finish quickly, down or back up. */
+body.sheet-drop { --slide: 0.3s; }
+body.sheet-pull .panel, body.sheet-pull #map, body.sheet-pull #map .mapboxgl-ctrl-bottom-left { transition: none; }
 
 .map-page .site-header,
 .map-foot {

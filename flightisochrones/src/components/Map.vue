@@ -1525,6 +1525,13 @@ methods: {
         bottom: calc(var(--sheet, 0px) / 2);
         transition: bottom 0.3s ease-in-out;
     }
+
+    /* While a finger slides the sheet (Sidebar.vue), the map, the logo and the credits follow it at once */
+    .sheet-sliding .map-container,
+    .sheet-sliding .map-container .mapboxgl-ctrl-bottom-left,
+    .sheet-sliding .map-container .mapboxgl-ctrl-bottom-right {
+        transition: none;
+    }
 }
 
 </style>
