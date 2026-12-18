@@ -1196,6 +1196,19 @@ input:checked + .slider-round:before {
         overscroll-behavior: contain; /* Scrolling to its end does not drag the page along */
     }
 
+    /* A short line at the top of the sheet: a finger can slide it away, and back (see sheetTouched) */
+    #sidebar::before {
+        content: "";
+        position: absolute;
+        top: 5px;
+        left: 50%;
+        width: 36px;
+        height: 4px;
+        margin-left: -18px;
+        border-radius: 2px;
+        background-color: #b5b5b5; /* The grey of the sheet's small print */
+    }
+
     /* Taller with the table in it */
     #sidebar.with-table {
         max-height: 72vh;

@@ -271,6 +271,20 @@ body.sheet-pull .panel, body.sheet-pull #map, body.sheet-pull #map .mapboxgl-ctr
         border-radius: 14px 14px 0 0;
         transform: translateY(100%);
     }
+    /* a short line at the top of the sheet: a finger can slide it down to close it (map.js). It is part
+       of what the sheet holds, so it is there while a slide from the top would move the sheet, and
+       scrolls away with the title when it would scroll back instead. */
+    .panel::before {
+        content: "";
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        width: 36px;
+        height: 4px;
+        margin-left: -18px;
+        border-radius: 2px;
+        background: var(--muted);   /* the grey of the sheet's small print */
+    }
 
     /* the photo takes the full width; the arrows drop to the bottom corners, beside its caption */
     .viewer { padding: 60px 12px 22px; background: #212126; }   /* solid: the sheet's text would show through */
